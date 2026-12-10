@@ -1,0 +1,92 @@
+import { useFrame, useThree } from '@react-three/fiber';
+import { useEffect, useRef, useState } from 'react';
+import { AdditiveBlending, MathUtils, Object3D, Vector3 } from 'three';
+import type { Mesh, SpotLight } from 'three';
+import { EMERGENCY_LIGHTS } from '../config/level';
+import { runtimeState } from '../engine/runtimeState';
+import { useGameStore } from '../store/useGameStore';
+import { devTuning } from './devTuning';
+
+const BEAM_LENGTH = 5;
+
+function Flashlight() {
+  const light = useRef<SpotLight>(null);
+  const beam = useRef<Mesh>(null);
+  const [vectors] = useState(() => ({
+    target: new Object3D(), nose: new Vector3(), direction: new Vector3(), up: new Vector3(0, 1, 0),
+  }));
+
+  useFrame((_, delta) => {
+    const spot = light.current;
+    const cone = beam.current;
+    if (!spot || !cone) return;
+    const { playerPosition: { x, y, z }, yaw, pitch, flashlightOn } = runtimeState;
+    const { direction, target, nose, up } = vectors;
+    direction.set(-Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), -Math.cos(yaw) * Math.cos(pitch));
+    nose.set(x + Math.cos(yaw) * 0.31, y + 0.4, z - Math.sin(yaw) * 0.31).addScaledVector(direction, 0.25);
+    const blend = 1 - Math.exp(-19 * delta);
+    spot.position.lerp(nose, blend);
+    target.position.lerp(nose.addScaledVector(direction, 9), blend);
+    target.updateMatrixWorld();
+    direction.subVectors(target.position, spot.position).normalize();
+
+    spot.angle = devTuning.flashlightAngle;
+    spot.intensity = MathUtils.damp(spot.intensity, flashlightOn ? 65 : 0, 18, delta);
+    cone.visible = spot.intensity > 0.1;
+    cone.position.copy(spot.position).addScaledVector(direction, BEAM_LENGTH / 2);
+    cone.quaternion.setFromUnitVectors(up, direction.negate());
+    const coneRadius = Math.tan(spot.angle) * BEAM_LENGTH;
+    cone.scale.set(coneRadius, 1, coneRadius);
+  });
+
+  return (
+    <>
+      <primitive object={vectors.target} />
+      <spotLight ref={light} castShadow target={vectors.target} intensity={0} angle={0.45} penumbra={0.65}
+        decay={2} distance={17} shadow-mapSize={[1024, 1024]} shadow-bias={-0.00015} shadow-normalBias={0.025} />
+      <mesh ref={beam} visible={false} renderOrder={1}>
+        <coneGeometry args={[1, BEAM_LENGTH, 32, 1, true]} />
+        <meshBasicMaterial color="#a7c7d6" transparent opacity={0.022} depthWrite={false}
+          blending={AdditiveBlending} toneMapped={false} />
+      </mesh>
+    </>
+  );
+}
+
+function EmergencyLights() {
+  const powered = useGameStore((state) => state.flags.powerRestored);
+  return EMERGENCY_LIGHTS.map((lamp) => (
+    <group key={lamp.room} name={`LIGHT_${lamp.room}`} position={lamp.position}>
+      <pointLight castShadow={false} color={lamp.color} intensity={powered ? lamp.after : lamp.before} decay={2} distance={8} />
+      <mesh position={[0, 0.2, 0]}>
+        <boxGeometry args={[1.15, 0.07, 0.15]} />
+        <meshStandardMaterial color="#424d51" emissive={lamp.color}
+          emissiveIntensity={powered ? lamp.emissiveAfter : lamp.emissiveBefore} />
+      </mesh>
+    </group>
+  ));
+}
+
+export function LightingRig() {
+  const { gl, scene, camera } = useThree();
+  const compiled = useRef(false);
+
+  useEffect(() => {
+    const frame = requestAnimationFrame(() => {
+      if (compiled.current) return;
+      gl.compile(scene, camera);
+      compiled.current = true;
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [gl, scene, camera]);
+
+  return (
+    <>
+      <color attach="background" args={['#080d13']} />
+      <fogExp2 attach="fog" args={['#0e1720', 0.062]} />
+      <ambientLight castShadow={false} color="#a1bdd0" intensity={0.13} />
+      <EmergencyLights />
+      <Flashlight />
+    </>
+  );
+}

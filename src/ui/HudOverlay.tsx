@@ -1,0 +1,105 @@
+import { useEffect, useRef } from 'react';
+import { EMERGENCY_SHOVE, WEAPONS } from '../config/combat';
+import { ITEMS } from '../config/items';
+import { ROOMS } from '../config/level';
+import { runtimeState } from '../engine/runtimeState';
+import { requestGamePointerLock } from '../scene/pointerLock';
+import { getWhiteboxInteraction } from '../scene/whiteboxInteractions';
+import { useGameStore } from '../store/useGameStore';
+import { useInventoryStore } from '../store/useInventoryStore';
+
+function useRuntimeHud() {
+  const crosshair = useRef<HTMLDivElement>(null);
+  const cooldown = useRef<HTMLSpanElement>(null);
+  const cooldownText = useRef<HTMLSpanElement>(null);
+  const lockPrompt = useRef<HTMLButtonElement>(null);
+  const interaction = useRef<HTMLDivElement>(null);
+  const reload = useRef<HTMLSpanElement>(null);
+
+  useEffect(() => {
+    let frame = 0;
+    const draw = () => {
+      const { isAiming, isFocused, crosshairRadiusPx, shoveCooldownRemaining, reloadCooldownRemaining,
+        pointerLockNeedsClick, isPointerLocked } = runtimeState;
+      if (crosshair.current) {
+        crosshair.current.hidden = !isAiming || !isPointerLocked;
+        crosshair.current.style.setProperty('--radius', `${crosshairRadiusPx.toFixed(2)}px`);
+        crosshair.current.dataset.focused = String(isFocused);
+      }
+      const progress = 1 - shoveCooldownRemaining / EMERGENCY_SHOVE.cooldownSec;
+      if (cooldown.current) cooldown.current.style.transform = `scaleX(${progress})`;
+      if (cooldownText.current) {
+        const text = shoveCooldownRemaining > 0 ? `${shoveCooldownRemaining.toFixed(1)} 秒` : '就绪';
+        if (cooldownText.current.textContent !== text) cooldownText.current.textContent = text;
+      }
+      if (reload.current) reload.current.hidden = reloadCooldownRemaining === 0;
+      if (lockPrompt.current) lockPrompt.current.hidden = !pointerLockNeedsClick;
+      if (interaction.current) {
+        const nearby = isPointerLocked ? getWhiteboxInteraction() : null;
+        const text = nearby ? `${nearby.perform ? '[E] ' : ''}${nearby.label}` : '';
+        interaction.current.hidden = !nearby;
+        if (interaction.current.textContent !== text) interaction.current.textContent = text;
+      }
+      frame = requestAnimationFrame(draw);
+    };
+    frame = requestAnimationFrame(draw);
+    return () => cancelAnimationFrame(frame);
+  }, []);
+
+  return { crosshair, cooldown, cooldownText, lockPrompt, interaction, reload };
+}
+
+function PlayingHud() {
+  const hp = useGameStore((state) => state.hp);
+  const status = useGameStore((state) => state.healthStatus);
+  const room = useGameStore((state) => state.currentRoom);
+  const weapon = useGameStore((state) => state.equippedWeapon);
+  const flashlightOn = useGameStore((state) => state.flashlightOn);
+  const items = useInventoryStore((state) => state.items);
+  const { ammoItemId } = WEAPONS[weapon];
+  const magazine = items.find(({ itemId }) => itemId === weapon)?.loadedAmmo ?? 0;
+  const reserve = items.reduce((sum, item) => sum + (item.itemId === ammoItemId ? item.quantity : 0), 0);
+  const refs = useRuntimeHud();
+
+  return (
+    <div className="game-hud">
+      <div className="hud-crosshair" ref={refs.crosshair} aria-hidden="true" hidden>
+        <i /><i /><i /><i />
+      </div>
+      <div className="hud-left">
+        <div className="hud-room"><span>{room}</span> {ROOMS[room].name}</div>
+        <div className="hud-health" data-status={status}>
+          <span className="hud-pulse" aria-hidden="true" />
+          <strong>{status}</strong>
+          <span className="hud-hp">{Math.ceil(hp)} <small>HP</small></span>
+        </div>
+      </div>
+      <div className="hud-right">
+        <div className="hud-weapon">
+          <span>{ITEMS[weapon].name}</span>
+          <div aria-label={`弹匣 ${magazine}，备弹 ${reserve}`} className="hud-ammo">
+            <strong>{String(magazine).padStart(2, '0')}</strong><span>/ {String(reserve).padStart(2, '0')}</span>
+          </div>
+        </div>
+        <div className="hud-tools">
+          <span><kbd>F</kbd> 手电 {flashlightOn ? '开启' : '关闭'}</span>
+          <span ref={refs.reload} hidden>装填中</span>
+        </div>
+        <div className="hud-shove">
+          <span><kbd>V</kbd> 枪托推击</span><span ref={refs.cooldownText}>就绪</span>
+          <div className="hud-meter" aria-hidden="true"><span ref={refs.cooldown} /></div>
+        </div>
+      </div>
+      <div className="hud-interaction" ref={refs.interaction} hidden />
+      <button type="button" className="hud-lock" ref={refs.lockPrompt} hidden
+        onClick={() => { void requestGamePointerLock(); }}>
+        点击画面恢复视角锁定
+      </button>
+    </div>
+  );
+}
+
+export function HudOverlay() {
+  const playing = useGameStore((state) => state.mode === 'PLAYING');
+  return playing ? <PlayingHud /> : null;
+}
