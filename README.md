@@ -1,0 +1,39 @@
+# 冷库 04 号：停电 37 分钟（RE_Z）
+
+一款受《生化危机 2 重制版》启发的 Web 3D 生存恐怖箱庭 Demo，基于 **React 19 + React Three Fiber v9 + Rapier v2 + Zustand v5 + Tailwind CSS v4** 构建。
+
+> **核心理念**：视觉做减法、光影做乘法、UI 用前端降维打击。
+
+## 项目文档导航
+
+- 架构设计与 6 大暗坑修正硬性规格：[ARCHITECTURE.md](./ARCHITECTURE.md)
+- AI 编程协作工程守则：[AGENTS.md](./AGENTS.md)
+- 完整数据化策划案（世界观 / R01–R06 / 战斗与分离式 DA / 4×6 背包 / 4 份文档）：[docs/GAME_DESIGN.md](./docs/GAME_DESIGN.md)
+- 四阶段渐进式交付路线与 Blender 资产规范：[docs/SPRINT_ROADMAP.md](./docs/SPRINT_ROADMAP.md)
+
+## 开发与校验命令
+
+```bash
+# 安装依赖
+npm install
+
+# 启动本地开发服务器
+npm run dev
+
+# 类型检查
+npx tsc --noEmit
+
+# 运行单元测试（Vitest）
+npm test
+
+# 生产构建
+npm run build
+```
+
+## 里程碑进度
+
+- [x] Phase 0：Git 版本管理初始化、架构文档与完整项目文档沉淀、脚手架搭建
+- [ ] Sprint 1：纯逻辑配置/算法/单测 + 白盒 R01–R06 越肩 3C 与动态手电/准星
+- [ ] Sprint 2：4×6 拖拽旋转合成背包、密码箱、文档阅读器、储物箱、音频与 E2E 回归
+- [ ] Sprint 3：Mixamo 丧尸 AI、三部位骨骼受击、跪地绕行与动态门控寻路
+- [ ] Sprint 4：Blender 模块化美术替换、后处理调色、`gltf-transform` 压缩与部署
