@@ -172,3 +172,47 @@ it('lets the player collect shotgun and shells in R01 only after restoring power
   expect(items.filter(({ itemId }) => itemId === 'wpn_shotgun')).toHaveLength(1);
   expect(items.find(({ itemId }) => itemId === 'ammo_shell')?.quantity).toBe(3);
 });
+
+function standNear(propId: string, offsetX = 0, offsetZ = 0.7): void {
+  const prop = PROPS.find(({ id }) => id === propId);
+  if (!prop) throw new Error(`测试缺少交互点 ${propId}`);
+  const [x, , z] = prop.position;
+  runtimeState.currentRoomId = prop.room;
+  Object.assign(runtimeState.playerPosition, { x: x + offsetX, z: z + offsetZ });
+}
+
+it('requires a fuse from the backpack, consumes it, and restores power once', () => {
+  standNear('PROP_FUSEBOX_R05', -0.7, 0);
+  getWhiteboxInteraction()?.perform?.();
+  expect(useGameStore.getState().flags.powerRestored).toBe(false);
+  expect(useGameStore.getState().toastMessage).toContain('查看 R03 密码箱');
+  useInventoryStore.getState().pickupItem('key_fuse', 1);
+  getWhiteboxInteraction()?.perform?.();
+  expect(useGameStore.getState().flags).toMatchObject({ powerRestored: true, r02LightExploded: true });
+  expect(useInventoryStore.getState().items.some(({ itemId }) => itemId === 'key_fuse')).toBe(false);
+});
+
+it('opens a DA drawer once and awards the ammo guarantee at full health', () => {
+  standNear('DRAWER_DA_R02');
+  getWhiteboxInteraction()?.perform?.();
+  expect(useGameStore.getState().flags.openedDrawers).toEqual(['DRAWER_DA_R02']);
+  expect(useInventoryStore.getState().items.find(({ itemId }) => itemId === 'ammo_9mm')?.quantity).toBe(5);
+  expect(getWhiteboxInteraction()).toBeNull();
+});
+
+it('uses the closest document or prop and checks the exit with the actual backpack', () => {
+  standNear('DOC_R01', 0, 0.6);
+  getWhiteboxInteraction()?.perform?.();
+  expect(useGameStore.getState()).toMatchObject({ mode: 'DOCUMENT', activeDocumentId: 'doc_01_handover' });
+  useGameStore.getState().closeModal();
+  runtimeState.currentRoomId = 'R01';
+  Object.assign(runtimeState.playerPosition, { x: 2.7, z: 3.2 });
+  getWhiteboxInteraction()?.perform?.();
+  expect(useGameStore.getState().mode).toBe('PLAYING');
+  useGameStore.getState().restorePower();
+  getWhiteboxInteraction()?.perform?.();
+  expect(useGameStore.getState().mode).toBe('PLAYING');
+  useInventoryStore.getState().pickupItem('key_card_red', 1);
+  getWhiteboxInteraction()?.perform?.();
+  expect(useGameStore.getState().mode).toBe('CLEAR');
+});

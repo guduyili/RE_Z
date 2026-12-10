@@ -34,6 +34,7 @@ export async function requestGamePointerLock(): Promise<void> {
 
 export function usePointerLockLifecycle(): void {
   useEffect(() => {
+    let intentionalUnlock = false;
     const onChange = () => {
       const canvas = gameCanvas();
       const wasLocked = runtimeState.isPointerLocked;
@@ -43,13 +44,17 @@ export function usePointerLockLifecycle(): void {
 
       if (isLocked) {
         runtimeState.pointerLockNeedsClick = false;
-        if (game.mode !== 'PLAYING') document.exitPointerLock();
+        if (game.mode !== 'PLAYING') {
+          intentionalUnlock = true;
+          document.exitPointerLock();
+        }
       } else if (wasLocked) {
         runtimeState.lastPointerUnlockTime = performance.now();
         if (game.mode === 'PLAYING') {
           runtimeState.pointerLockNeedsClick = true;
-          game.pauseFromPointerUnlock();
+          if (!intentionalUnlock) game.pauseFromPointerUnlock();
         }
+        intentionalUnlock = false;
       }
     };
 
@@ -66,6 +71,7 @@ export function usePointerLockLifecycle(): void {
       if (mode === 'PLAYING') {
         runtimeState.pointerLockNeedsClick = !canvas || document.pointerLockElement !== canvas;
       } else if (canvas && document.pointerLockElement === canvas) {
+        intentionalUnlock = true;
         document.exitPointerLock();
       }
     });

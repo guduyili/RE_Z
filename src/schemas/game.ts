@@ -15,6 +15,7 @@ export interface GameFlags {
   r01GunCabinetOpened: boolean;
   r06ShortcutUnlocked: boolean;
   r02LightExploded: boolean;
+  r02WalkieTriggered: boolean;
   openedDrawers: string[];
   readDocuments: string[];
   collectedLootIds: string[];
@@ -56,6 +57,7 @@ function validFlags(value: unknown): value is GameFlags {
     && typeof value.r01GunCabinetOpened === 'boolean'
     && typeof value.r06ShortcutUnlocked === 'boolean'
     && value.r02LightExploded === value.powerRestored
+    && typeof value.r02WalkieTriggered === 'boolean'
     && isStringList(value.openedDrawers)
     && isStringList(value.readDocuments)
     && isStringList(value.collectedLootIds);
@@ -84,4 +86,12 @@ export function isGameSave(value: unknown): value is GameSave {
     && isRoomId(currentRoom)
     && validFlags(flags)
     && validStats(stats);
+}
+
+export function readGameSave(value: unknown): GameSave | null {
+  if (!isRecord(value) || !isRecord(value.flags)) return null;
+  const candidate = Object.hasOwn(value.flags, 'r02WalkieTriggered')
+    ? value
+    : { ...value, flags: { ...value.flags, r02WalkieTriggered: false } };
+  return isGameSave(candidate) ? candidate : null;
 }

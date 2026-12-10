@@ -21,6 +21,8 @@ export interface PendingPickup {
   itemId: ItemId;
   quantity: number;
   sourceId?: string;
+  intact?: true;
+  loadedAmmo?: number;
 }
 
 export function isWeaponId(value: unknown): value is WeaponId {
@@ -44,17 +46,23 @@ export function isInventoryItem(value: unknown): value is InventoryItemInstance 
 export function isPendingPickup(value: unknown): value is PendingPickup {
   return isRecord(value) && isItemId(value.itemId)
     && isIntegerBetween(value.quantity, 1, Number.MAX_SAFE_INTEGER)
-    && (value.sourceId === undefined || typeof value.sourceId === 'string');
+    && (value.sourceId === undefined || typeof value.sourceId === 'string')
+    && (value.intact === undefined || (value.intact === true && typeof value.sourceId === 'string'))
+    && (value.loadedAmmo === undefined || (isWeaponId(value.itemId)
+      && isIntegerBetween(value.loadedAmmo, 0, WEAPONS[value.itemId].magazineSize)));
 }
 
 export interface InventorySave {
   items: InventoryItemInstance[];
   storageItems: InventoryItemInstance[];
   pendingPickup: PendingPickup | null;
+  returnedLoot?: Record<string, PendingPickup>;
 }
 
 export function isInventorySave(value: unknown): value is InventorySave {
   return isRecord(value) && Array.isArray(value.items) && value.items.every(isInventoryItem)
     && Array.isArray(value.storageItems) && value.storageItems.every(isInventoryItem)
-    && (value.pendingPickup === null || isPendingPickup(value.pendingPickup));
+    && (value.pendingPickup === null || isPendingPickup(value.pendingPickup))
+    && (value.returnedLoot === undefined || (isRecord(value.returnedLoot)
+      && Object.entries(value.returnedLoot).every(([id, item]) => isPendingPickup(item) && item.sourceId === id)));
 }

@@ -1,16 +1,18 @@
 import { useFrame, useThree } from '@react-three/fiber';
 import { CapsuleCollider, RigidBody, useBeforePhysicsStep, useRapier } from '@react-three/rapier';
 import type { RapierRigidBody } from '@react-three/rapier';
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { RefObject } from 'react';
 import type { Group, Mesh } from 'three';
+import { audioManager } from '../audio/AudioManager';
 import { ALLOW_HIP_FIRE, COLLISION } from '../config/combat';
-import { findRoomAt, PLAYER_SPAWN, ROOMS } from '../config/level';
+import { findRoomAt, PLAYER_SPAWN, ROOMS, WALKIE_R02 } from '../config/level';
 import { getMovement, updateFocus } from '../engine/playerMotion';
 import { runtimeState } from '../engine/runtimeState';
 import { useGameStore } from '../store/useGameStore';
 import { useInventoryStore } from '../store/useInventoryStore';
 import { devTuning } from './devTuning';
+import { mountE2EBridge } from './e2eBridge';
 import { createCameraRig, updateShoulderCamera } from './playerCamera';
 import { usePlayerInput } from './usePlayerInput';
 import { createShotRay, fireWhiteboxShot } from './whiteboxShooting';
@@ -20,7 +22,9 @@ function updateCooldowns(delta: number): void {
   runtimeState.fireCooldownRemaining = Math.max(0, runtimeState.fireCooldownRemaining - delta);
   if (runtimeState.reloadCooldownRemaining > 0) {
     runtimeState.reloadCooldownRemaining = Math.max(0, runtimeState.reloadCooldownRemaining - delta);
-    if (runtimeState.reloadCooldownRemaining === 0) useInventoryStore.getState().reloadActiveWeapon();
+    if (runtimeState.reloadCooldownRemaining === 0 && useInventoryStore.getState().reloadActiveWeapon()) {
+      audioManager.playSfx('reloadClick');
+    }
   }
 }
 
@@ -34,6 +38,20 @@ function updatePlayerPose(player: RapierRigidBody, playing: boolean): void {
   if (!room || room === runtimeState.currentRoomId) return;
   runtimeState.currentRoomId = room;
   useGameStore.getState().setCurrentRoom(room);
+}
+
+function updateSpatialAudio(): void {
+  const { playerPosition, yaw, currentRoomId } = runtimeState;
+  if (currentRoomId === 'R02') {
+    const game = useGameStore.getState();
+    const [x, , z] = WALKIE_R02.position;
+    if (!game.flags.r02WalkieTriggered && Math.hypot(x - playerPosition.x, z - playerPosition.z) <= 2.6) {
+      game.markWalkieTriggered();
+      audioManager.playWalkieStatic(WALKIE_R02.position);
+      game.showToast('对讲机电流声：『……别去开电闸……』');
+    }
+  }
+  audioManager.updateListener(playerPosition, yaw);
 }
 
 function updateImpact(marker: Mesh, cameraX: number, cameraY: number, cameraZ: number): void {
@@ -117,6 +135,9 @@ export function PlayerController() {
   const hasCameraPose = useRef(false);
 
   useCharacterMovement(player, input);
+  useEffect(() => {
+    if (import.meta.env.DEV && player.current) return mountE2EBridge(player.current);
+  }, []);
 
   useFrame((state, delta) => {
     const body = player.current;
@@ -133,6 +154,7 @@ export function PlayerController() {
     if (playing || mode === 'TITLE' || !hasCameraPose.current) {
       const step = Math.min(delta, 0.1);
       updatePlayerPose(body, playing);
+      if (playing) updateSpatialAudio();
       runtimeState.isAiming = active && input.aiming;
       if (active) {
         updateFocus(step, input.lookTravel / Math.max(delta, 0.001));

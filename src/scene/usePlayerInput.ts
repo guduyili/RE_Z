@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { audioManager } from '../audio/AudioManager';
 import type { RootState } from '@react-three/fiber';
 import type { WeaponId } from '../config/combat';
 import { ALLOW_HIP_FIRE, EMERGENCY_SHOVE, WEAPONS } from '../config/combat';
@@ -47,28 +48,43 @@ function handleGameplayKey(code: string): void {
     case 'KeyR': beginReload(); break;
     case 'KeyV':
     case 'Space':
-      if (runtimeState.shoveCooldownRemaining === 0) runtimeState.shoveCooldownRemaining = EMERGENCY_SHOVE.cooldownSec;
+      if (runtimeState.shoveCooldownRemaining === 0) {
+        runtimeState.shoveCooldownRemaining = EMERGENCY_SHOVE.cooldownSec;
+        audioManager.playSfx('shoveWhoosh');
+      }
       break;
     case 'Digit1': equip('wpn_pistol'); break;
     case 'Digit2': equip('wpn_shotgun'); break;
-    case 'KeyE': getWhiteboxInteraction()?.perform?.(); break;
-    case 'KeyT': togglePowerPreview(); break;
   }
 }
 
 function handleModeKey(event: KeyboardEvent): boolean {
   const game = useGameStore.getState();
-  const isInventoryKey = event.code === 'Tab' || event.code === 'KeyI';
-  if (isInventoryKey && (game.mode === 'PLAYING' || game.mode === 'INVENTORY')) {
-    event.preventDefault();
-    if (!event.repeat) game.toggleInventory();
-  } else if (event.code === 'KeyP' && (game.mode === 'PLAYING' || game.mode === 'PAUSED')) {
-    event.preventDefault();
-    if (!event.repeat) game.togglePause();
-  } else {
-    return false;
+  const { mode } = game;
+  const tab = event.code === 'Tab';
+  const inventoryKey = tab || event.code === 'KeyI';
+  const close = (mode === 'INVENTORY' && inventoryKey)
+    || (tab && (mode === 'DOCUMENT' || mode === 'KEYPAD' || mode === 'STORAGE'));
+  let action: (() => void) | undefined;
+  if (close) action = game.closeModal;
+  else if (inventoryKey && mode === 'PLAYING') action = game.toggleInventory;
+  else if (event.code === 'KeyP' && (mode === 'PLAYING' || mode === 'PAUSED')) action = game.togglePause;
+  if (!action) return false;
+  event.preventDefault();
+  if (!event.repeat) {
+    action();
+    if (useGameStore.getState().mode === 'PLAYING') void requestGamePointerLock();
   }
-  if (!event.repeat && useGameStore.getState().mode === 'PLAYING') void requestGamePointerLock();
+  return true;
+}
+
+function handleInteractionKey(event: KeyboardEvent): boolean {
+  if (useGameStore.getState().mode !== 'PLAYING') return false;
+  if (event.code !== 'KeyE' && event.code !== 'KeyT') return false;
+  if (!event.repeat) {
+    if (event.code === 'KeyE') getWhiteboxInteraction()?.perform?.();
+    else togglePowerPreview();
+  }
   return true;
 }
 
@@ -83,7 +99,7 @@ export function usePlayerInput(canvas: RootState['gl']['domElement']): PlayerInp
     };
     const keydown = (event: KeyboardEvent) => {
       if (event.target instanceof Element && event.target.closest('input, textarea, [contenteditable], .game-dev')) return;
-      if (handleModeKey(event) || !canControl()) return;
+      if (event.defaultPrevented || handleModeKey(event) || handleInteractionKey(event) || !canControl()) return;
       if (event.code === 'Space') event.preventDefault();
       if (MOVE_KEYS.has(event.code)) input.keys.add(event.code);
       else if (!event.repeat) handleGameplayKey(event.code);

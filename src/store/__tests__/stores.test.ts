@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { isGameSave } from '../../schemas/game';
 import { runtimeState } from '../../engine/runtimeState';
 import { useGameStore } from '../useGameStore';
 import { useInventoryStore } from '../useInventoryStore';
@@ -194,6 +195,140 @@ describe('persist hydration', () => {
       expect(inventory().items).toBe(original);
     } finally {
       useInventoryStore.persist.setOptions({ storage: options.storage });
+    }
+  });
+});
+
+describe('Sprint 2 state and pending loot', () => {
+  it('opens and closes dedicated modals, tracking documents once', () => {
+    game().openDocument('doc_01_handover');
+    expect(game().mode).toBe('TITLE');
+    game().startGame();
+    game().openDocument('doc_01_handover');
+    expect(game()).toMatchObject({ mode: 'DOCUMENT', activeDocumentId: 'doc_01_handover' });
+    game().openKeypad();
+    expect(game().mode).toBe('DOCUMENT');
+    game().closeModal();
+    expect(game()).toMatchObject({ mode: 'PLAYING', activeDocumentId: null });
+    game().openDocument('doc_01_handover');
+    expect(game().flags.readDocuments).toEqual(['doc_01_handover']);
+    game().closeModal();
+    game().openKeypad();
+    expect(game().mode).toBe('KEYPAD');
+    game().openSafe();
+    game().closeModal();
+    game().openKeypad();
+    expect(game().mode).toBe('PLAYING');
+    game().openStorage();
+    expect(game().mode).toBe('STORAGE');
+    game().closeModal();
+    expect(game().mode).toBe('PLAYING');
+  });
+
+  it('manually saves only in R04 and renews identical toasts', () => {
+    game().startGame();
+    game().manualSave();
+    expect(game().stats.savesCount).toBe(0);
+    game().setCurrentRoom('R04');
+    game().manualSave();
+    const id = game().toastId;
+    expect(game().toastMessage).toBe('已在 R04 检疫记录本存档');
+    game().manualSave();
+    expect(game().toastId).toBe(id + 1);
+    expect(game().stats.savesCount).toBe(2);
+    game().clearToast();
+    expect(game().toastMessage).toBeNull();
+  });
+
+  it('requires both exit conditions and freezes the final clock', () => {
+    const time = vi.spyOn(Date, 'now').mockReturnValue(1_000);
+    game().startGame();
+    game().attemptExit(false);
+    expect(game().toastMessage).toMatch(/供电.*红色离场卡/);
+    game().attemptExit(true);
+    expect(game().toastMessage).toMatch(/供电/);
+    expect(game().toastMessage).not.toMatch(/红色离场卡/);
+    game().restorePower();
+    game().attemptExit(false);
+    expect(game().toastMessage).toMatch(/红色离场卡/);
+    expect(game().toastMessage).not.toMatch(/供电/);
+    time.mockReturnValue(7_000);
+    game().attemptExit(true);
+    expect(game().mode).toBe('CLEAR');
+    time.mockReturnValue(99_000);
+    const saved = useGameStore.persist.getOptions().partialize?.(game());
+    if (!isGameSave(saved)) throw new Error('通关状态必须能生成合法存档');
+    expect(saved.stats.elapsedSec).toBe(6);
+  });
+
+  it('protects both key items, including the fuse until it is installed', () => {
+    inventory().pickupItem('key_fuse', 1);
+    inventory().pickupItem('key_card_red', 1);
+    for (const item of inventory().items.filter(({ itemId }) => itemId.startsWith('key_'))) {
+      expect(inventory().discardItem(item.instanceId)).toBe(false);
+      expect(game().toastMessage).toBe('关键道具不可丢弃');
+    }
+    expect(inventory().items).toHaveLength(3);
+  });
+
+  it('recovers a key after returning its intact pending pickup or frees a cell to auto-claim it', () => {
+    game().startGame();
+    inventory().pickupItem('herb_red', 22);
+    expect(inventory().pickupItem('key_card_red', 1, 'red-card')).toBe(false);
+    expect(game().flags.collectedLootIds).toContain('red-card');
+    inventory().returnPendingPickupToWorld();
+    expect(inventory().pendingPickup).toBeNull();
+    expect(game().flags.collectedLootIds).not.toContain('red-card');
+    inventory().pickupItem('key_card_red', 1, 'red-card');
+    expect(inventory().autoClaimPendingPickup()).toBe(false);
+    inventory().discardItem('herb_red-1');
+    expect(inventory().autoClaimPendingPickup()).toBe(true);
+    expect(inventory().pendingPickup).toBeNull();
+    expect(inventory().items.some(({ itemId }) => itemId === 'key_card_red')).toBe(true);
+  });
+
+  it('retains only returned overflow at its source after a partial merge', () => {
+    game().startGame();
+    inventory().pickupItem('ammo_9mm', 14);
+    inventory().pickupItem('herb_red', 21);
+    inventory().pickupItem('ammo_9mm', 4, 'desk:ammo_9mm');
+    inventory().returnPendingPickupToWorld();
+    expect(game().flags.collectedLootIds).toContain('desk:ammo_9mm');
+    inventory().discardItem('herb_red-1');
+    expect(inventory().pickupItem('ammo_9mm', 4, 'desk:ammo_9mm')).toBe(true);
+    const quantity = inventory().items.filter(({ itemId }) => itemId === 'ammo_9mm')
+      .reduce((total, item) => total + item.quantity, 0);
+    expect(quantity).toBe(18);
+  });
+
+  it('rejects an invalid pending target and places a rotated weapon with its magazine intact', () => {
+    game().startGame();
+    inventory().pickupItem('herb_red', 22);
+    inventory().pickupItem('wpn_shotgun', 1, 'cabinet', 2);
+    expect(inventory().placePendingPickup(3, 5, true)).toBe(false);
+    for (const id of ['herb_red-4', 'herb_red-10', 'herb_red-16']) inventory().discardItem(id);
+    expect(inventory().placePendingPickup(0, 5, true)).toBe(true);
+    expect(inventory().pendingPickup).toBeNull();
+    expect(inventory().items.find(({ itemId }) => itemId === 'wpn_shotgun'))
+      .toMatchObject({ row: 0, col: 5, rotated: true, loadedAmmo: 2 });
+  });
+
+  it('accepts a Sprint 1 save and initializes the new walkie flag', async () => {
+    const options = useGameStore.persist.getOptions();
+    const saved = options.partialize?.(game());
+    if (!isGameSave(saved)) throw new Error('当前状态必须能生成合法存档');
+    const { r02WalkieTriggered, ...legacyFlags } = saved.flags;
+    expect(r02WalkieTriggered).toBe(false);
+    useGameStore.persist.setOptions({ storage: {
+      getItem: () => ({ state: { ...saved, mode: 'PAUSED', hp: 75, flags: legacyFlags } }),
+      setItem: () => undefined,
+      removeItem: () => undefined,
+    } });
+    try {
+      await useGameStore.persist.rehydrate();
+      expect(game()).toMatchObject({ mode: 'PAUSED', hp: 75, flags: { r02WalkieTriggered: false } });
+    } finally {
+      useGameStore.persist.setOptions({ storage: options.storage });
     }
   });
 });

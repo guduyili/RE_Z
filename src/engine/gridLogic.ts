@@ -173,3 +173,59 @@ export function consumeQuantity(
     items: items.map((entry) => entry === item ? { ...entry, quantity: entry.quantity - amount } : entry),
   };
 }
+
+export function mergeAmmoStacks(
+  items: InventoryItemInstance[], sourceInstanceId: string, targetInstanceId: string,
+): InventoryChange {
+  const source = items.find(({ instanceId }) => instanceId === sourceInstanceId);
+  const target = items.find(({ instanceId }) => instanceId === targetInstanceId);
+  if (!source || !target || source === target || source.itemId !== target.itemId) return { ok: false, items };
+  const { category, maxStack } = ITEMS[source.itemId];
+  if (category !== 'ammo' || target.quantity >= maxStack) return { ok: false, items };
+
+  const amount = Math.min(source.quantity, maxStack - target.quantity);
+  const change = consumeQuantity(items, sourceInstanceId, amount);
+  return { ok: true, items: change.items.map((entry) => entry === target
+    ? { ...entry, quantity: entry.quantity + amount } : entry) };
+}
+
+export function reloadWeaponFromStack(
+  items: InventoryItemInstance[], ammoInstanceId: string, weaponInstanceId: string,
+): InventoryChange {
+  const ammo = items.find(({ instanceId }) => instanceId === ammoInstanceId);
+  const weapon = items.find(({ instanceId }) => instanceId === weaponInstanceId);
+  if (!ammo || !weapon || !isWeaponId(weapon.itemId)) return { ok: false, items };
+  const { ammoItemId, magazineSize } = WEAPONS[weapon.itemId];
+  const loaded = weapon.loadedAmmo ?? 0;
+  if (ammo.itemId !== ammoItemId || loaded >= magazineSize) return { ok: false, items };
+
+  const amount = Math.min(ammo.quantity, magazineSize - loaded);
+  const change = consumeQuantity(items, ammoInstanceId, amount);
+  return { ok: true, items: change.items.map((entry) => entry === weapon
+    ? { ...entry, loadedAmmo: loaded + amount } : entry) };
+}
+
+export function addItemAt(
+  items: InventoryItemInstance[], pickup: Pick<InventoryItemInstance, 'itemId' | 'quantity' | 'loadedAmmo'>,
+  { row, col, rotated }: Placement,
+): AddItemResult {
+  const { itemId, quantity, loadedAmmo } = pickup;
+  const { category, maxStack } = ITEMS[itemId];
+  const grid = buildOccupancyGrid(items);
+  const targetId = grid[row]?.[col];
+  if (targetId === null && fits(grid, { row, col, rotated }, itemId)) {
+    const added = Math.min(quantity, maxStack);
+    const magazine = isWeaponId(itemId) ? { loadedAmmo: loadedAmmo ?? 0 } : {};
+    const instance = { row, col, rotated, instanceId: nextInstanceId(items, itemId), itemId, quantity: added, ...magazine };
+    return { ok: true, items: [...items, instance], overflowQuantity: quantity - added };
+  }
+  const target = items.find((item) => item.instanceId === targetId);
+  if (category !== 'ammo' || target?.itemId !== itemId || target.quantity >= maxStack) {
+    return { ok: false, items, overflowQuantity: quantity };
+  }
+  const added = Math.min(quantity, maxStack - target.quantity);
+  return {
+    ok: true, overflowQuantity: quantity - added,
+    items: items.map((item) => item === target ? { ...item, quantity: item.quantity + added } : item),
+  };
+}

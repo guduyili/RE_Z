@@ -1,6 +1,7 @@
 import type { RootState } from '@react-three/fiber';
 import { Raycaster, Vector2 } from 'three';
 import type { Intersection } from 'three';
+import { audioManager } from '../audio/AudioManager';
 import { WEAPONS } from '../config/combat';
 import type { HitZone, WeaponId } from '../config/combat';
 import { runtimeState } from '../engine/runtimeState';
@@ -48,10 +49,14 @@ export function fireWhiteboxShot(
   ray: ReturnType<typeof createShotRay>, state: Pick<RootState, 'camera' | 'scene' | 'size'>,
 ): void {
   if (runtimeState.fireCooldownRemaining > 0 || runtimeState.reloadCooldownRemaining > 0) return;
-  if (!useInventoryStore.getState().consumeShotFromEquipped()) return;
+  if (!useInventoryStore.getState().consumeShotFromEquipped()) {
+    audioManager.playSfx('dryFire');
+    return;
+  }
 
   const { equippedWeapon, recordShot } = useGameStore.getState();
   runtimeState.fireCooldownRemaining = WEAPONS[equippedWeapon].fireIntervalSec;
+  audioManager.playSfx(equippedWeapon === 'wpn_pistol' ? 'pistolShot' : 'shotgunBlast');
   const { surface, target } = castPellets(ray, state, equippedWeapon);
   const hit = target ?? surface;
   if (hit) {

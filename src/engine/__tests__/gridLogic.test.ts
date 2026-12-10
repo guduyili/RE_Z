@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   addItemToInventory, buildOccupancyGrid, canPlaceItem, consumeQuantity, craftItems,
-  findFirstFit, getItemFootprint, moveOrRotateItem, reloadWeapon, removeItem,
+  findFirstFit, getItemFootprint, mergeAmmoStacks, moveOrRotateItem, reloadWeapon, reloadWeaponFromStack, removeItem,
 } from '../gridLogic';
 import type { InventoryItemInstance } from '../gridLogic';
 
@@ -118,4 +118,57 @@ describe('inventory grid', () => {
       ok: true, items: [{ ...gun, loadedAmmo: 1 }],
     });
   });
+});
+
+describe('directed inventory drops', () => {
+  const rounds = item('ammo_9mm', 0, 0, { quantity: 4 });
+  const spare = item('ammo_9mm', 0, 1, { quantity: 13 });
+  const shells = item('ammo_shell', 0, 2, { quantity: 2 });
+  const pistol = item('wpn_pistol', 1, 0, { loadedAmmo: 3 });
+
+  it('combines only up to capacity and retains source overflow', () => {
+    const items = [rounds, spare];
+    const result = mergeAmmoStacks(items, rounds.instanceId, spare.instanceId);
+    expect(result).toEqual({ ok: true, items: [{ ...rounds, quantity: 2 }, { ...spare, quantity: 15 }] });
+    expect(items).toEqual([rounds, spare]);
+  });
+
+  it('removes a depleted stack', () => {
+    const target = { ...spare, quantity: 5 };
+    expect(mergeAmmoStacks([rounds, target], rounds.instanceId, target.instanceId)).toEqual({
+      ok: true, items: [{ ...target, quantity: 9 }],
+    });
+  });
+
+  it.each([['0:0', '0:0'], ['0:0', '0:1'], ['0:0', '0:2'], ['missing', '0:0'], ['0:0', 'missing']])(
+    'rejects invalid stack merge %s → %s with the original array', (source, target) => {
+      const items = [rounds, { ...spare, quantity: 15 }, shells, pistol];
+      const result = mergeAmmoStacks(items, source, target);
+      expect(result.ok).toBe(false);
+      expect(result.items).toBe(items);
+    },
+  );
+
+  it('draws only from the selected ammo stack and updates the magazine', () => {
+    const result = reloadWeaponFromStack([rounds, spare, pistol], rounds.instanceId, pistol.instanceId);
+    expect(result).toEqual({ ok: true, items: [
+      { ...rounds, quantity: 1 }, spare, { ...pistol, loadedAmmo: 6 },
+    ] });
+  });
+
+  it('removes a fully used stack and accepts an empty magazine', () => {
+    const emptyGun = { ...pistol, loadedAmmo: undefined };
+    expect(reloadWeaponFromStack([rounds, emptyGun], rounds.instanceId, emptyGun.instanceId)).toEqual({
+      ok: true, items: [{ ...pistol, loadedAmmo: 4 }],
+    });
+  });
+
+  it.each([['0:2', '1:0'], ['0:0', '1:0'], ['0:0', '0:1'], ['missing', '1:0'], ['0:0', 'missing']])(
+    'rejects invalid reload %s → %s with the original array', (source, target) => {
+      const items = [rounds, spare, shells, { ...pistol, loadedAmmo: target === '1:0' && source === '0:0' ? 6 : 3 }];
+      const result = reloadWeaponFromStack(items, source, target);
+      expect(result.ok).toBe(false);
+      expect(result.items).toBe(items);
+    },
+  );
 });

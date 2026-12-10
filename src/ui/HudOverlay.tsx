@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'react';
+import { audioManager } from '../audio/AudioManager';
 import { EMERGENCY_SHOVE, WEAPONS } from '../config/combat';
 import { ITEMS } from '../config/items';
 import { ROOMS } from '../config/level';
@@ -18,7 +19,8 @@ function useRuntimeHud() {
 
   useEffect(() => {
     let frame = 0;
-    const draw = () => {
+    let nextInteractionCheck = 0;
+    const draw = (now: number) => {
       const { isAiming, isFocused, crosshairRadiusPx, shoveCooldownRemaining, reloadCooldownRemaining,
         pointerLockNeedsClick, isPointerLocked } = runtimeState;
       if (crosshair.current) {
@@ -34,8 +36,9 @@ function useRuntimeHud() {
       }
       if (reload.current) reload.current.hidden = reloadCooldownRemaining === 0;
       if (lockPrompt.current) lockPrompt.current.hidden = !pointerLockNeedsClick;
-      if (interaction.current) {
-        const nearby = isPointerLocked ? getWhiteboxInteraction() : null;
+      if (interaction.current && now >= nextInteractionCheck) {
+        nextInteractionCheck = now + 80;
+        const nearby = getWhiteboxInteraction();
         const text = nearby ? `${nearby.perform ? '[E] ' : ''}${nearby.label}` : '';
         interaction.current.hidden = !nearby;
         if (interaction.current.textContent !== text) interaction.current.textContent = text;
@@ -69,7 +72,7 @@ function PlayingHud() {
       <div className="hud-left">
         <div className="hud-room"><span>{room}</span> {ROOMS[room].name}</div>
         <div className="hud-health" data-status={status}>
-          <span className="hud-pulse" aria-hidden="true" />
+          <HealthWaveform />
           <strong>{status}</strong>
           <span className="hud-hp">{Math.ceil(hp)} <small>HP</small></span>
         </div>
@@ -90,7 +93,7 @@ function PlayingHud() {
           <div className="hud-meter" aria-hidden="true"><span ref={refs.cooldown} /></div>
         </div>
       </div>
-      <div className="hud-interaction" ref={refs.interaction} hidden />
+      <div className="hud-interaction" data-testid="hud-interaction" ref={refs.interaction} hidden />
       <button type="button" className="hud-lock" ref={refs.lockPrompt} hidden
         onClick={() => { void requestGamePointerLock(); }}>
         点击画面恢复视角锁定
@@ -99,7 +102,34 @@ function PlayingHud() {
   );
 }
 
+const waveform = 'M0 19H12l4-5 4 5h6l4-14 6 28 5-14h6l4-4 4 4h17';
+
+function HealthWaveform() {
+  return (
+    <svg className="hud-pulse" viewBox="0 0 72 36" aria-hidden="true" fill="none">
+      <path className="hud-pulse-trace" d={waveform} />
+      <path className="hud-pulse-scan" d={waveform} pathLength="100" />
+    </svg>
+  );
+}
+
+function HudToast() {
+  const message = useGameStore((state) => state.toastMessage);
+  const id = useGameStore((state) => state.toastId);
+  useEffect(() => {
+    if (message === null) return;
+    const timer = window.setTimeout(() => {
+      const game = useGameStore.getState();
+      if (game.toastId === id) game.clearToast();
+    }, 3_600);
+    return () => window.clearTimeout(timer);
+  }, [message, id]);
+  return message === null ? null : <div key={id} className="hud-toast" role="status">{message}</div>;
+}
+
 export function HudOverlay() {
   const playing = useGameStore((state) => state.mode === 'PLAYING');
-  return playing ? <PlayingHud /> : null;
+  const room = useGameStore((state) => state.currentRoom);
+  useEffect(() => { audioManager.syncRoomAmbience(room); }, [room]);
+  return <>{playing && <PlayingHud />}<HudToast /></>;
 }
