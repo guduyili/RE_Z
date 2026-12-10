@@ -5,6 +5,6 @@ import tailwindcss from '@tailwindcss/vite';
 export default defineConfig({
   plugins: [react(), tailwindcss()],
   optimizeDeps: {
-    exclude: ['recast-navigation'],
+    exclude: ['recast-navigation', '@recast-navigation/wasm'],
   },
 });
