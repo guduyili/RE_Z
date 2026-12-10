@@ -34,3 +34,10 @@ npx tsc --noEmit
 npm test
 npm run build
 ```
+
+## 4. Codex Bridge 派发默认约定
+
+- 在本仓库通过 `codex_dispatch` 派发后台编码任务时，默认显式传入 `model: "gpt-6-sol"`。
+- 推理强度保持 `high`（自动继承自 `~/.codex/config.toml` 中的 `model_reasoning_effort = "high"`；若后续全局配置不再为 `high`，派发前需确认或显式指定 `high` 推理强度）。
+- 不修改全局 `~/.codex/config.toml` 的默认模型，上述约定仅作用于本项目仓库。
+
