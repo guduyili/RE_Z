@@ -22,12 +22,20 @@ export function cloneSkinnedZombie(source: Object3D): Object3D {
   return root;
 }
 
+function normalizeBoneName(name: string): string {
+  return name.toLowerCase().replace(/[.\s:_-]/g, '').replace(/^mixamorig\d+/, 'mixamorig');
+}
+
 export function attachZombieHitZones(root: Object3D, zombieId: ZombieId): Mesh<BoxGeometry, MeshBasicMaterial>[] {
   root.updateMatrixWorld(true);
+  const bones = new Map<string, Bone>();
+  root.traverse((object) => {
+    if (object instanceof Bone) bones.set(normalizeBoneName(object.name), object);
+  });
   const scale = new Vector3();
   const meshes: Mesh<BoxGeometry, MeshBasicMaterial>[] = [];
   for (const { bone: name, hitZone, size, offset } of hitZones) {
-    const bone = root.getObjectByName(name);
+    const bone = root.getObjectByName(name) ?? bones.get(normalizeBoneName(name));
     if (!bone) continue;
     bone.getWorldScale(scale);
     const x = 1 / Math.abs(scale.x);

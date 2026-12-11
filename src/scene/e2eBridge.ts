@@ -20,7 +20,9 @@ function getSnapshot() {
   return structuredClone({
     game: { mode, flags, stats, currentRoom, hp, activeDocumentId, toastMessage, remainingThreat: getRemainingThreat() },
     inventory: { items, storageItems, pendingPickup },
-    runtime: { playerPosition: runtimeState.playerPosition, currentRoom: runtimeState.currentRoomId },
+    runtime: {
+      playerPosition: runtimeState.playerPosition, currentRoom: runtimeState.currentRoomId, yaw: runtimeState.yaw,
+    },
   });
 }
 
@@ -58,7 +60,8 @@ function inspectLighting({ scene, gl }: RenderScene) {
   const r02 = scene.getObjectByName('LIGHT_R02')?.children.find((node) => node instanceof PointLight);
   return {
     nativeToneMapping: gl.toneMapping === NoToneMapping ? 'disabled' : gl.toneMapping === ACESFilmicToneMapping ? 'aces' : 'other',
-    pointLights, shadowLights, flashlightCookie, r05Intensity: r05?.intensity, r02Intensity: r02?.intensity,
+    pointLights, shadowLights, flashlightCookie, hasEnvironment: scene.environment !== null,
+    r05Intensity: r05?.intensity, r02Intensity: r02?.intensity,
   };
 }
 

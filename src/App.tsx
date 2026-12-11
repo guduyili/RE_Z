@@ -1,5 +1,7 @@
 import { SceneRoot } from './scene/SceneRoot';
 import { ClearSummaryModal, DocumentModal } from './ui/DocumentModal';
+import { MapModal } from './ui/MapModal';
+import { TouchControlsOverlay } from './ui/TouchControlsOverlay';
 import { InventoryModal } from './ui/InventoryModal';
 import { SafeKeypadModal } from './ui/SafeKeypadModal';
 import { HudOverlay } from './ui/HudOverlay';
@@ -10,6 +12,8 @@ export function App() {
     <main className="game-shell">
       <SceneRoot />
       <HudOverlay />
+      <TouchControlsOverlay />
+      <MapModal />
       <TitlePauseOverlay />
       <InventoryModal />
       <SafeKeypadModal />

@@ -38,3 +38,23 @@ it.each(['throw', 'reject'] as const)('offers a retry after requestPointerLock c
   expect(runtimeState.pointerLockNeedsClick).toBe(true);
   expect(useGameStore.getState().mode).toBe('PLAYING');
 });
+
+it('exits a game canvas lock without a prompt when switching to trackpad control', async () => {
+  const { useControlStore } = await import('../../store/useControlStore');
+  const requestPointerLock = vi.fn().mockResolvedValue(undefined);
+  const canvas = { requestPointerLock };
+  const exitPointerLock = vi.fn();
+  vi.stubGlobal('document', { querySelector: () => canvas, pointerLockElement: canvas, exitPointerLock });
+  useGameStore.getState().startGame();
+  runtimeState.pointerLockNeedsClick = true;
+  useControlStore.setState({ controlScheme: 'trackpad' });
+  try {
+    await requestGamePointerLock();
+    expect(exitPointerLock).toHaveBeenCalledTimes(1);
+    expect(requestPointerLock).not.toHaveBeenCalled();
+    expect(runtimeState.pointerLockNeedsClick).toBe(false);
+    expect(useGameStore.getState().mode).toBe('PLAYING');
+  } finally {
+    useControlStore.setState({ controlScheme: 'auto' });
+  }
+});

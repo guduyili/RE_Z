@@ -42,6 +42,7 @@ interface GameActions {
   pauseFromPointerUnlock: () => void;
   toggleInventory: () => void;
   togglePause: () => void;
+  toggleMap: () => void;
   applyDamage: (amount: number) => void;
   healPlayer: (amount: number, reductionSec?: number) => boolean;
   toggleFlashlight: () => void;
@@ -61,15 +62,16 @@ interface GameActions {
 
 type GameStore = GameState & GameActions;
 
-const modalModes: readonly GameMode[] = ['INVENTORY', 'DOCUMENT', 'KEYPAD', 'STORAGE'];
+const modalModes: readonly GameMode[] = ['INVENTORY', 'DOCUMENT', 'KEYPAD', 'STORAGE', 'MAP'];
 
 const transitions: Record<GameMode, readonly GameMode[]> = {
   TITLE: ['PLAYING'],
-  PLAYING: ['INVENTORY', 'DOCUMENT', 'KEYPAD', 'STORAGE', 'PAUSED', 'CLEAR', 'GAMEOVER'],
+  PLAYING: ['INVENTORY', 'DOCUMENT', 'KEYPAD', 'STORAGE', 'MAP', 'PAUSED', 'CLEAR', 'GAMEOVER'],
   INVENTORY: ['PLAYING', 'STORAGE'],
   DOCUMENT: ['PLAYING'],
   KEYPAD: ['PLAYING'],
   STORAGE: ['PLAYING', 'INVENTORY'],
+  MAP: ['PLAYING'],
   PAUSED: ['PLAYING'],
   CLEAR: [],
   GAMEOVER: [],
@@ -236,6 +238,11 @@ function createModalActions(set: SetGameState, get: GetGameState) {
     openStorage: () => {
       const state = get();
       if (state.mode === 'PLAYING') state.setMode('STORAGE');
+    },
+    toggleMap: () => {
+      const { mode, setMode } = get();
+      if (mode === 'PLAYING') setMode('MAP');
+      if (mode === 'MAP') setMode('PLAYING');
     },
     closeModal: () => {
       const state = get();

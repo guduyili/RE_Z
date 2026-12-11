@@ -7,7 +7,7 @@ import type { ZombieId } from '../config/zombies';
 import { isWeaponId } from './inventory';
 import { isFiniteBetween, isIntegerBetween, isRecord } from './primitives';
 
-export type GameMode = 'TITLE' | 'PLAYING' | 'INVENTORY' | 'DOCUMENT' | 'KEYPAD' | 'STORAGE' | 'PAUSED' | 'CLEAR' | 'GAMEOVER';
+export type GameMode = 'TITLE' | 'PLAYING' | 'INVENTORY' | 'DOCUMENT' | 'KEYPAD' | 'STORAGE' | 'MAP' | 'PAUSED' | 'CLEAR' | 'GAMEOVER';
 type SaveMode = 'TITLE' | 'PAUSED' | 'CLEAR' | 'GAMEOVER';
 
 export interface GameFlags {

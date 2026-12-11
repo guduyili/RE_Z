@@ -72,6 +72,13 @@ function isOutsideSafeRoom(bounds: Box3): boolean {
   });
 }
 
+function isSmallDecoration(mesh: Mesh, root: Object3D): boolean {
+  if (branchMarker(mesh, root, (name) => /^(LOOT_|DOC_|DRAWER_DA_)/.test(name))) return true;
+  if (!branchMarker(mesh, root, (name) => name.startsWith('PROP_'))) return false;
+  const { x, y, z } = worldBounds(mesh).getSize(new Vector3());
+  return Math.max(x, y, z) < 1.5;
+}
+
 function classifyMesh(mesh: Mesh, root: Object3D, level: ParsedBlenderLevel): void {
   const collider = branchMarker(mesh, root, (name) => name.startsWith('COL_'));
   if (collider) {
@@ -85,6 +92,10 @@ function classifyMesh(mesh: Mesh, root: Object3D, level: ParsedBlenderLevel): vo
     // Raycaster also visits hidden meshes.
     mesh.raycast = () => {};
     return;
+  }
+  if (mesh.visible) {
+    mesh.castShadow = !isSmallDecoration(mesh, root);
+    mesh.receiveShadow = true;
   }
   if (branchMarker(mesh, root, (name) => name === 'NAV_WALKABLE') && isOutsideSafeRoom(worldBounds(mesh))) {
     level.walkableMeshes.push(mesh);

@@ -4,19 +4,16 @@ import { ITEMS } from '../config/items';
 import type { ItemDefinition } from '../config/items';
 import type { LootDrop, Prop } from '../config/level';
 import { evaluateDynamicDifficulty } from '../engine/dynamicDifficulty';
+import { isLootRemaining, lootSourceId } from '../engine/lootSources';
 import { useGameStore } from '../store/useGameStore';
 import type { PendingPickup } from '../schemas/inventory';
 import { useInventoryStore } from '../store/useInventoryStore';
 
-const lootSourceId = (id: string, { itemId }: LootDrop): string => `${id}:${itemId}`;
-
 export function propHasLoot(
   prop: Prop, collectedIds: readonly string[], returnedLoot: Record<string, PendingPickup>,
 ): boolean {
-  return prop.loot?.some((drop) => {
-    const id = lootSourceId(prop.lootSource ?? prop.id, drop);
-    return Object.hasOwn(returnedLoot, id) || !collectedIds.includes(id);
-  }) ?? false;
+  return prop.loot?.some((drop) =>
+    isLootRemaining(lootSourceId(prop.lootSource ?? prop.id, drop), collectedIds, returnedLoot)) ?? false;
 }
 
 function pickupBlocked(): boolean {

@@ -1,3 +1,5 @@
+import { Environment } from '@react-three/drei/core/Environment.js';
+import { Lightformer } from '@react-three/drei/core/Lightformer.js';
 import { useFrame, useThree } from '@react-three/fiber';
 import { useEffect, useRef, useState } from 'react';
 import { AdditiveBlending, MathUtils, Object3D, Vector3 } from 'three';
@@ -74,6 +76,21 @@ function EmergencyLights() {
   ));
 }
 
+function ColdStorageEnvironment() {
+  return (
+    <Environment resolution={64} frames={1} environmentIntensity={0.14}>
+      <Lightformer form="rect" color="#c3e3fa" intensity={1.25} position={[0, 4, 0]}
+        rotation={[Math.PI / 2, 0, 0]} scale={[7, 0.65, 1]} />
+      <Lightformer form="rect" color="#527992" intensity={0.48} position={[-4, 1, -2]}
+        target={[0, 0, 0]} scale={[2.2, 2.8, 1]} />
+      <Lightformer form="rect" color="#678691" intensity={0.35} position={[4, 1, 2]}
+        target={[0, 0, 0]} scale={[3.8, 1.7, 1]} />
+      <Lightformer form="rect" color="#ad6261" intensity={0.42} position={[-2, 1, 4]}
+        target={[0, 0, 0]} scale={[1.8, 1.1, 1]} />
+    </Environment>
+  );
+}
+
 export function LightingRig() {
   const { gl, scene, camera } = useThree();
   const compiled = useRef(false);
@@ -92,6 +109,7 @@ export function LightingRig() {
       <color attach="background" args={['#080d13']} />
       <fogExp2 attach="fog" args={['#0e1720', 0.062]} />
       <ambientLight castShadow={false} color="#a1bdd0" intensity={0.13} />
+      <ColdStorageEnvironment />
       <EmergencyLights />
       <Flashlight />
     </>

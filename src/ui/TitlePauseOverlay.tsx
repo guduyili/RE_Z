@@ -1,5 +1,7 @@
 import { useState } from 'react';
 import { audioManager } from '../audio/AudioManager';
+import { selectEffectiveControlScheme, useControlStore } from '../store/useControlStore';
+import type { ControlScheme } from '../store/useControlStore';
 import { useGameStore } from '../store/useGameStore';
 import { useGraphicsStore } from '../store/useGraphicsStore';
 import { restartInspection, resumeInspection, startInspection } from './sessionActions';
@@ -17,8 +19,29 @@ function TitleScreen() {
         <div><dt>右键 / 左键</dt><dd>举枪 / 开火</dd></div>
         <div><dt>E / F / R</dt><dd>交互 / 手电 / 装填</dd></div>
         <div><dt>Tab / P</dt><dd>背包 / 暂停</dd></div>
+        <div><dt>Q / J / M</dt><dd>切换举枪 / 无鼠标开火 / 地图</dd></div>
       </dl>
     </section>
+  );
+}
+
+const controlLabels: Record<ControlScheme, string> = {
+  auto: '自动', mouse: '鼠标', trackpad: '触控板', touch: '触屏',
+};
+
+function ControlSettings() {
+  const { controlScheme, aimMode, cycleControlScheme, toggleAimMode } = useControlStore();
+  const mouse = useControlStore(selectEffectiveControlScheme) === 'mouse';
+  return (
+    <>
+      <button className="game-button" type="button" data-testid="btn-cycle-control" onClick={cycleControlScheme}>
+        操作方式：<span>{controlLabels[controlScheme]}</span>
+      </button>
+      <button className="game-button" type="button" data-testid="btn-toggle-aim-mode"
+        title="触控板与触屏使用切换举枪" disabled={!mouse} onClick={toggleAimMode}>
+        举枪方式：<span>{mouse && aimMode === 'hold' ? '按住' : '切换'}</span>
+      </button>
+    </>
   );
 }
 
@@ -28,13 +51,14 @@ function PausePanel({ gameOver }: { gameOver: boolean }) {
   const [muted, setMuted] = useState(() => audioManager.isMuted());
   return (
     <div className="game-modal">
-      <section className="game-dialog" role="dialog" aria-modal="true" aria-labelledby="pause-title">
+      <section className="game-dialog pause-dialog" role="dialog" aria-modal="true" aria-labelledby="pause-title">
         <header className="dialog-heading">
           <h2 id="pause-title">{gameOver ? '巡检终止' : '巡检暂停'}</h2>
         </header>
         <div className="dialog-actions">
           {!gameOver && <>
             <button className="game-button game-button-primary" type="button" onClick={resumeInspection}>继续巡检</button>
+            <ControlSettings />
             <button className="game-button" type="button" data-testid="btn-toggle-postfx"
               aria-pressed={postFxEnabled} onClick={togglePostFx}>
               画面后处理：<span>{postFxEnabled ? '开启' : '关闭'}</span>

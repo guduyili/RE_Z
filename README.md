@@ -45,3 +45,4 @@ npm run assets:optimize
 - [x] Sprint 3：Mixamo 丧尸 AI、三部位骨骼受击、跪地绕行与动态门控寻路
 - [x] Sprint 4：模块化冷库 PBR 质感、手电 Cookie、Blender GLB 解析器（`uv1`）、后处理调色与分包部署基线
 - [x] v1.1 打击感升级：持枪双武器 3D 模型、枪口 Bloom 火光与曳光、32 发墙面法线弹孔池、血雾粒子、后坐力/受击红屏与键位引导
+- [x] v1.2 操作适配与视觉完善：Mac 触控板（`Q` 切换举枪 / `J` 开火 / 方向键与拖动转向）与多指触屏虚拟控制层、低开销暗室 IBL 反射与小件去阴影、Mixamo `.glb` `AnimationMixer` 加载器、B2 手绘红蓝平面地图（`M` 键）

@@ -12,7 +12,7 @@ import { LevelLoader } from './LevelLoader';
 import type { LevelLoaderProps } from './LevelLoader';
 import { LightingRig } from './LightingRig';
 import { PlayerController } from './PlayerController';
-import { requestGamePointerLock, usePointerLockLifecycle } from './pointerLock';
+import { requestGamePointerLock, usePointerLockLifecycle, usesGamePointerLock } from './pointerLock';
 import { PostFX } from './PostFX';
 import { ZombieSystem } from './ZombieSystem';
 
@@ -57,7 +57,7 @@ export function SceneRoot({
   usePointerLockLifecycle();
   return (
     <>
-      <div id="game-viewport" className="game-viewport" onClick={() => { void requestGamePointerLock(); }}>
+      <div id="game-viewport" className="game-viewport" onClick={() => { if (usesGamePointerLock()) void requestGamePointerLock(); }}>
         <Canvas shadows dpr={[1, 1.5]} gl={rendererOptions}
           camera={{ fov: 61, near: 0.055, far: 55 }}>
           <Suspense fallback={null}>

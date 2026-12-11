@@ -92,8 +92,8 @@ function WalkieMarker() {
   });
   return (
     <group name={WALKIE_R02.id} position={WALKIE_R02.position}>
-      <Box name="对讲机外壳" position={[0, 0, 0]} size={WALKIE_R02.size} color={WALKIE_R02.color} />
-      <mesh position={[0.06, 0.097, -0.08]}>
+      <Box name="对讲机外壳" position={[0, 0, 0]} size={WALKIE_R02.size} color={WALKIE_R02.color} castShadow={false} />
+      <mesh position={[0.06, 0.097, -0.08]} receiveShadow castShadow={false}>
         <boxGeometry args={[0.07, 0.015, 0.04]} />
         <meshStandardMaterial ref={indicator} color="#9fb187" emissive="#bad174" />
       </mesh>
@@ -149,6 +149,7 @@ function WhiteboxMarkers({ frost }: { frost?: PbrTextures }) {
     <>
       {visible.map((prop) => (
         <Box key={prop.id} name={prop.id} {...prop} emissiveIntensity={prop.documentId || prop.loot ? 0.16 : 0}
+          castShadow={!(prop.loot || prop.documentId || prop.adaptive || prop.id === 'PROP_SAVEBOOK_R04')}
           surface={prop.id === 'PROP_FUSEBOX_R05' ? frost : undefined} />
       ))}
       <WalkieMarker />

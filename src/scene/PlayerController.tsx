@@ -3,6 +3,7 @@ import { CapsuleCollider, RigidBody, useBeforePhysicsStep, useRapier } from '@re
 import type { RapierRigidBody } from '@react-three/rapier';
 import { useEffect, useRef, useState } from 'react';
 import type { RefObject } from 'react';
+import { MathUtils } from 'three';
 import type { Group } from 'three';
 import { audioManager } from '../audio/AudioManager';
 import { ALLOW_HIP_FIRE, COLLISION } from '../config/combat';
@@ -14,7 +15,8 @@ import { useInventoryStore } from '../store/useInventoryStore';
 import { devTuning } from './devTuning';
 import { mountE2EBridge } from './e2eBridge';
 import { createCameraRig, updateShoulderCamera } from './playerCamera';
-import { usePlayerInput } from './usePlayerInput';
+import { beginReload } from './playerActions';
+import { applyFrameLook, canControl, isAimActive, isSprintHeld, usePlayerInput } from './usePlayerInput';
 import { WeaponRig } from './WeaponRig';
 import type { WeaponRigHandle } from './WeaponRig';
 import { createShotRay, fireWhiteboxShot } from './whiteboxShooting';
@@ -89,13 +91,14 @@ function useCharacterMovement(
   useBeforePhysicsStep(() => {
     const body = player.current;
     if (!body) return;
-    const { mode, healthStatus } = useGameStore.getState();
-    const controlsActive = mode === 'PLAYING' && runtimeState.isPointerLocked;
-    const held = (code: string) => Number(controlsActive && input.keys.has(code));
-    const movement = getMovement(
-      held('KeyD') - held('KeyA'), held('KeyW') - held('KeyS'),
-      Boolean(held('ShiftLeft') || held('ShiftRight')), input.aiming, healthStatus, runtimeState.yaw,
-    );
+    const { healthStatus } = useGameStore.getState();
+    const virtual = runtimeState.virtualInput;
+    const active = canControl();
+    const held = (code: string) => Number(input.keys.has(code));
+    const right = active ? MathUtils.clamp(held('KeyD') - held('KeyA') + virtual.moveX, -1, 1) : 0;
+    const forward = active ? MathUtils.clamp(held('KeyW') - held('KeyS') + virtual.moveY, -1, 1) : 0;
+    const movement = getMovement(right, forward, active && (isSprintHeld(input) || virtual.sprint),
+      active && isAimActive(input), healthStatus, runtimeState.yaw);
     runtimeState.isSprinting = movement.sprinting;
     body.setLinvel({
       x: movement.x * devTuning.moveMultiplier, y: body.linvel().y, z: movement.z * devTuning.moveMultiplier,
@@ -131,28 +134,49 @@ function useDevCombatBridge(
   }, [getScene, physics, player, rig, silhouette, weapon]);
 }
 
-export function PlayerController() {
-  const physics = useRapier();
-  const player = useRef<RapierRigidBody>(null);
-  const silhouette = useRef<Group>(null);
-  const weapon = useRef<WeaponRigHandle>(null);
-  const canvas = useThree(({ gl }) => gl.domElement);
-  const input = usePlayerInput(canvas);
-  const [rig] = useState(createCameraRig);
+type PlayerInput = ReturnType<typeof usePlayerInput>;
+
+function updateCombatInput(input: PlayerInput, active: boolean, playing: boolean, step: number, delta: number): void {
+  runtimeState.isAiming = active && isAimActive(input);
+  if (active) {
+    applyFrameLook(input, step);
+    updateFocus(step, input.lookTravel / Math.max(delta, 0.001));
+  }
+  if (playing) updateCooldowns(step);
+  if (active && runtimeState.virtualInput.reloadQueued) beginReload();
+}
+
+function shouldFireShot(input: PlayerInput): boolean {
+  return (input.shotQueued || runtimeState.virtualInput.shotQueued) && (runtimeState.isAiming || ALLOW_HIP_FIRE);
+}
+
+function clearFrameInput(input: PlayerInput): void {
+  input.shotQueued = false;
+  input.shoveQueued = false;
+  input.lookTravel = 0;
+  const virtual = runtimeState.virtualInput;
+  virtual.lookYawDelta = 0;
+  virtual.lookPitchDelta = 0;
+  virtual.shotQueued = false;
+  virtual.shoveQueued = false;
+  virtual.reloadQueued = false;
+}
+
+function usePlayerFrame(
+  player: RefObject<RapierRigidBody | null>, silhouette: RefObject<Group | null>,
+  weapon: RefObject<WeaponRigHandle | null>, rig: ReturnType<typeof createCameraRig>,
+  physics: ReturnType<typeof useRapier>, input: PlayerInput,
+): void {
   const [shotRay] = useState(createShotRay);
-  const [spawn] = useState(() => ROOMS[useGameStore.getState().currentRoom].entry);
   const resetSeen = useRef(runtimeState.resetCount);
   const hasCameraPose = useRef(false);
-
-  useCharacterMovement(player, input);
-  useDevCombatBridge(player, silhouette, weapon, rig, physics);
 
   useFrame((state, delta) => {
     const body = player.current;
     if (!body) return;
     const { mode } = useGameStore.getState();
     const playing = mode === 'PLAYING';
-    const active = playing && runtimeState.isPointerLocked;
+    const active = canControl();
     if (resetSeen.current !== runtimeState.resetCount) {
       resetSeen.current = runtimeState.resetCount;
       resetPlayer(body, rig);
@@ -163,9 +187,7 @@ export function PlayerController() {
       const step = Math.min(delta, 0.1);
       updatePlayerPose(body, playing);
       if (playing) updateSpatialAudio();
-      runtimeState.isAiming = active && input.aiming;
-      if (active) updateFocus(step, input.lookTravel / Math.max(delta, 0.001));
-      if (playing) updateCooldowns(step);
+      updateCombatInput(input, active, playing, step, delta);
       const drift = mode === 'TITLE' ? Math.sin(state.clock.elapsedTime * 0.24) * 0.11 : 0;
       const cameraDistance = updateShoulderCamera(rig, state.camera, body, physics, step, drift);
       hasCameraPose.current = true;
@@ -173,15 +195,29 @@ export function PlayerController() {
         silhouette.current.visible = cameraDistance > 0.52;
         silhouette.current.rotation.y = runtimeState.yaw;
       }
-      if (active && input.shoveQueued) performEmergencyShove(physics);
+      if (active && (input.shoveQueued || runtimeState.virtualInput.shoveQueued)) performEmergencyShove(physics);
       // Sample the muzzle after the body pose, before the shot takes its visual start point.
       weapon.current?.update(step);
-      if (active && input.shotQueued && (runtimeState.isAiming || ALLOW_HIP_FIRE)) fireWhiteboxShot(shotRay, state);
+      if (active && shouldFireShot(input)) fireWhiteboxShot(shotRay, state);
     }
-    input.shotQueued = false;
-    input.shoveQueued = false;
-    input.lookTravel = 0;
+    clearFrameInput(input);
   });
+}
+
+export function PlayerController() {
+  const physics = useRapier();
+  const player = useRef<RapierRigidBody>(null);
+  const silhouette = useRef<Group>(null);
+  const weapon = useRef<WeaponRigHandle>(null);
+  const canvas = useThree(({ gl }) => gl.domElement);
+  const input = usePlayerInput(canvas);
+  const [rig] = useState(createCameraRig);
+  const [spawn] = useState(() => ROOMS[useGameStore.getState().currentRoom].entry);
+
+  useCharacterMovement(player, input);
+  useDevCombatBridge(player, silhouette, weapon, rig, physics);
+
+  usePlayerFrame(player, silhouette, weapon, rig, physics, input);
 
   return (
     <RigidBody ref={player} name="陈屿" colliders={false} position={spawn} enabledRotations={[false, false, false]}

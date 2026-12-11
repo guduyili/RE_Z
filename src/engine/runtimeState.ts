@@ -17,7 +17,15 @@ interface HitMarker extends Position {
   hitZone: HitZone | null;
 }
 
+function initialVirtualInput() {
+  return {
+    moveX: 0, moveY: 0, sprint: false, lookYawDelta: 0, lookPitchDelta: 0,
+    aimActive: false, shotQueued: false, shoveQueued: false, reloadQueued: false,
+  };
+}
+
 interface RuntimeState extends CombatFeedback {
+  virtualInput: ReturnType<typeof initialVirtualInput>;
   playerPosition: Position;
   yaw: number;
   pitch: number;
@@ -52,6 +60,7 @@ function initialRuntime(): RuntimeState {
     isSprinting: false, isAiming: false, isFocused: false, focusProgress: 0,
     crosshairRadiusPx: FOCUS.radiusMaxPx, shoveCooldownRemaining: 0, fireCooldownRemaining: 0,
     reloadCooldownRemaining: 0, flashlightOn: true, currentRoomId: 'R01', isPointerLocked: false,
+    virtualInput: initialVirtualInput(),
     zombies: mapZombies((id) => createZombieRuntime(id)),
     lastPointerUnlockTime: -Infinity, pointerLockNeedsClick: false, lastHitMarker: null, resetCount: 0,
     ...createCombatFeedback(),
@@ -66,6 +75,10 @@ function initialRuntime(): RuntimeState {
 }
 
 export const runtimeState = initialRuntime();
+
+export function clearVirtualInput(): void {
+  Object.assign(runtimeState.virtualInput, initialVirtualInput());
+}
 
 export function resetRuntimeState(): void {
   const resetCount = runtimeState.resetCount + 1;

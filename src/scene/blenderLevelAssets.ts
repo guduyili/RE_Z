@@ -63,10 +63,6 @@ function prepareRenderScene(root: Object3D): void {
       node.castShadow = false;
       node.visible = false;
     }
-    if (node instanceof Mesh && node.visible) {
-      node.castShadow = true;
-      node.receiveShadow = true;
-    }
     if (node instanceof SkinnedMesh) node.frustumCulled = false;
   });
 }

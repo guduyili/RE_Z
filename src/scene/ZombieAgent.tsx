@@ -1,8 +1,9 @@
 import { useFrame } from '@react-three/fiber';
 import { CapsuleCollider, RigidBody, useBeforePhysicsStep } from '@react-three/rapier';
 import type { RapierCollider, RapierRigidBody } from '@react-three/rapier';
-import { useEffect, useRef, useState } from 'react';
-import { MathUtils, Mesh, MeshStandardMaterial } from 'three';
+import { useEffect, useRef } from 'react';
+import type { RefObject } from 'react';
+import { Color, Group, MathUtils, Mesh, MeshStandardMaterial } from 'three';
 import { COLLISION, KNEE_STAGGER } from '../config/combat';
 import { ZOMBIES } from '../config/zombies';
 import type { ZombieId } from '../config/zombies';
@@ -11,6 +12,7 @@ import { ZOMBIE_TIMING } from '../engine/zombieCombat';
 import type { ZombieRuntime } from '../engine/zombieCombat';
 import { useGameStore } from '../store/useGameStore';
 import { syncZombieCollider } from './zombieActions';
+import { createZombieModelInstance, loadZombieGlbTemplate, resolveZombieGlbUrl } from './zombieModelLoader';
 import { attachZombieHitZones, createWhiteboxZombieRig } from './zombieRig';
 
 function createRig(id: ZombieId) {
@@ -22,36 +24,37 @@ function createRig(id: ZombieId) {
     root, hips: bone('Hips'), spine: bone('Spine1'), head: bone('Head'),
     leftLeg: bone('LeftLeg'), rightLeg: bone('RightLeg'), leftShin: bone('LeftShin'), rightShin: bone('RightShin'),
     leftArm: bone('LeftArm'), rightArm: bone('RightArm'),
-    hitMaterials: [] as MeshStandardMaterial[], damagePulse: 0, flashUntilMs: 0,
+    hitMaterials: [] as MeshStandardMaterial[],
   };
   for (const mesh of [...(rig.spine?.children ?? []), ...(rig.head?.children ?? [])]) {
     if (!(mesh instanceof Mesh) || !(mesh.material instanceof MeshStandardMaterial)) continue;
-    mesh.material.emissive.set('#8b1b22');
-    mesh.material.emissiveIntensity = 0;
     rig.hitMaterials.push(mesh.material);
   }
-  root.position.set(...ZOMBIES[id].position);
-  root.visible = runtimeState.zombies[id].spawned;
   return rig;
 }
 
-function updateDamageFlash(rig: ReturnType<typeof createRig>, zombie: ZombieRuntime, fresh: boolean): void {
+function createDamageFlash(materials: readonly MeshStandardMaterial[]) {
   const hitFlashMs = 110;
-  if (fresh) {
-    rig.damagePulse = zombie.damagePulse;
-    rig.flashUntilMs = 0;
-    for (const material of rig.hitMaterials) material.emissiveIntensity = 0;
-    return;
-  }
-  if (!rig.flashUntilMs && rig.damagePulse === zombie.damagePulse) return;
-  const nowMs = performance.now();
-  if (rig.damagePulse !== zombie.damagePulse) {
-    rig.damagePulse = zombie.damagePulse;
-    rig.flashUntilMs = nowMs + hitFlashMs;
-  }
-  const remaining = Math.max(0, (rig.flashUntilMs - nowMs) / hitFlashMs);
-  if (remaining === 0) rig.flashUntilMs = 0;
-  for (const material of rig.hitMaterials) material.emissiveIntensity = 1.8 * remaining;
+  const red = new Color('#8b1b22');
+  const originals = materials.map((material) => ({
+    material, color: material.emissive.clone(), intensity: material.emissiveIntensity,
+  }));
+  let damagePulse = 0;
+  let flashUntilMs = 0;
+
+  return (zombie: ZombieRuntime, fresh: boolean) => {
+    if (!fresh && flashUntilMs === 0 && damagePulse === zombie.damagePulse) return;
+    const now = performance.now();
+    if (fresh) flashUntilMs = 0;
+    else if (damagePulse !== zombie.damagePulse) flashUntilMs = now + hitFlashMs;
+    damagePulse = zombie.damagePulse;
+    const remaining = Math.max(0, (flashUntilMs - now) / hitFlashMs);
+    if (remaining === 0) flashUntilMs = 0;
+    for (const { material, color, intensity } of originals) {
+      material.emissive.copy(color).lerp(red, Math.min(1, remaining * 5));
+      material.emissiveIntensity = intensity + 1.8 * remaining;
+    }
+  };
 }
 
 function poseFor(zombie: ZombieRuntime) {
@@ -82,11 +85,7 @@ function poseFor(zombie: ZombieRuntime) {
 }
 
 function updateRig(rig: ReturnType<typeof createRig>, zombie: ZombieRuntime, blend: number): void {
-  const { root, hips, spine, head, leftLeg, rightLeg, leftShin, rightShin, leftArm, rightArm } = rig;
-  const { x, y, z } = zombie.position;
-  root.visible = zombie.spawned;
-  root.position.set(x, y, z);
-  root.rotation.y = zombie.yaw;
+  const { hips, spine, head, leftLeg, rightLeg, leftShin, rightShin, leftArm, rightArm } = rig;
   const { height, lean, sway, bow, stride, reach } = poseFor(zombie);
   if (hips) {
     hips.position.y = MathUtils.lerp(hips.position.y, height, blend);
@@ -103,19 +102,93 @@ function updateRig(rig: ReturnType<typeof createRig>, zombie: ZombieRuntime, ble
   if (rightArm) rightArm.rotation.x = MathUtils.lerp(rightArm.rotation.x, reach + sway, blend);
 }
 
+function createWhiteboxVisual(id: ZombieId) {
+  const rig = createRig(id);
+  return {
+    root: rig.root,
+    flash: createDamageFlash(rig.hitMaterials),
+    animate: (zombie: ZombieRuntime, delta: number, fresh: boolean) => {
+      updateRig(rig, zombie, fresh ? 1 : 1 - Math.exp(-20 * delta));
+    },
+    dispose: () => rig.root.traverse((object) => {
+      if (!(object instanceof Mesh)) return;
+      object.geometry.dispose();
+      for (const material of Array.isArray(object.material) ? object.material : [object.material]) material.dispose();
+    }),
+  };
+}
+
+type ZombieVisual = ReturnType<typeof createWhiteboxVisual>;
+
+function applyVisualPose(visual: ZombieVisual, zombie: ZombieRuntime, delta: number, fresh: boolean): void {
+  const { x, y, z } = zombie.position;
+  visual.root.visible = zombie.spawned;
+  visual.root.position.set(x, y, z);
+  visual.root.rotation.y = zombie.yaw;
+  visual.animate(zombie, delta, fresh);
+}
+
+type ZombieTemplate = Awaited<ReturnType<typeof loadZombieGlbTemplate>>;
+
+function createModelVisual(id: ZombieId, template: ZombieTemplate): ZombieVisual {
+  const model = createZombieModelInstance(template.scene, template.animations, id);
+  if (model.hitZoneCount < 4) {
+    model.dispose();
+    throw new RangeError(`Rule[ZOMBIE_HIT_ZONES] ${id} 实际受击区域为 ${model.hitZoneCount} 个，需要头部、躯干和双腿骨骼`);
+  }
+  return {
+    root: model.root, flash: createDamageFlash(model.collectHitMaterials()),
+    animate: (zombie, delta) => model.syncState(zombie.state, zombie.spawned ? delta : 0),
+    dispose: model.dispose,
+  };
+}
+
+function useZombieVisual(id: ZombieId, group: RefObject<Group | null>) {
+  const visual = useRef<ZombieVisual>(null);
+  useEffect(() => {
+    const container = group.current;
+    if (!container) return;
+    let active = true;
+    const replace = (next: ZombieVisual | null) => {
+      const previous = visual.current;
+      if (previous) {
+        container.remove(previous.root);
+        previous.dispose();
+      }
+      visual.current = next;
+      if (next) {
+        const zombie = runtimeState.zombies[id];
+        next.flash(zombie, true);
+        applyVisualPose(next, zombie, 0, true);
+        container.add(next.root);
+      }
+    };
+    replace(createWhiteboxVisual(id));
+    const url = resolveZombieGlbUrl(ZOMBIES[id].isSupervisor
+      ? import.meta.env.VITE_BOSS_GLB_URL : import.meta.env.VITE_ZOMBIE_GLB_URL);
+    if (url) {
+      void loadZombieGlbTemplate(url).then((template) => {
+        if (!active) return;
+        try {
+          replace(createModelVisual(id, template));
+        } catch (error) {
+          console.warn('丧尸 GLB 实例初始化失败，继续使用白盒模型', id, error);
+        }
+      }, () => { /* The loader logged the failure. Keep the whitebox model. */ });
+    }
+    return () => { active = false; replace(null); };
+  }, [group, id]);
+  return visual;
+}
+
 export function ZombieAgent({ id }: { id: ZombieId }) {
-  const [rig] = useState(() => createRig(id));
+  const group = useRef<Group>(null);
+  const visual = useZombieVisual(id, group);
   const previous = useRef<ZombieRuntime>(null);
   const body = useRef<RapierRigidBody>(null);
   const collider = useRef<RapierCollider>(null);
   const lastColliderZombie = useRef<ZombieRuntime>(null);
   const [x, , z] = ZOMBIES[id].position;
-
-  useEffect(() => () => rig.root.traverse((object) => {
-    if (!(object instanceof Mesh)) return;
-    object.geometry.dispose();
-    if (!Array.isArray(object.material)) object.material.dispose();
-  }), [rig]);
 
   useBeforePhysicsStep(() => {
     const zombie = runtimeState.zombies[id];
@@ -130,17 +203,19 @@ export function ZombieAgent({ id }: { id: ZombieId }) {
   });
 
   useFrame((_, delta) => {
+    const model = visual.current;
+    if (!model) return;
     const zombie = runtimeState.zombies[id];
     const fresh = previous.current !== zombie;
-    updateDamageFlash(rig, zombie, fresh);
+    model.flash(zombie, fresh);
     if (!fresh && useGameStore.getState().mode !== 'PLAYING') return;
     previous.current = zombie;
-    updateRig(rig, zombie, fresh ? 1 : 1 - Math.exp(-20 * delta));
+    applyVisualPose(model, zombie, delta, fresh);
   }, -1);
 
   return (
     <>
-      <primitive object={rig.root} />
+      <group ref={group} />
       <RigidBody type="kinematicPosition" position={[x, 0.82, z]} colliders={false}>
         <CapsuleCollider ref={collider} args={[0.4, COLLISION.zombieRadius]} friction={0} />
       </RigidBody>

@@ -77,9 +77,31 @@ describe('第二套 UV 光照图', () => {
     expect(lightMap.colorSpace).toBe(SRGBColorSpace);
     expect(eligible.material.lightMap).toBe(lightMap);
     expect(multi.material[0]).toBe(eligible.material);
-    expect(multi.material[1].lightMap).toBe(lightMap);
+    expect(multi.material[1]?.lightMap).toBe(lightMap);
     expect(eligible.material.lightMapIntensity).toBe(0.65);
     expect(eligible.material.version).toBeGreaterThan(0);
     expect(skipped.material.lightMap).toBeNull();
   });
+});
+
+it('lets small Blender decorations receive shadows while preserving large props as casters', () => {
+  const root = new Group();
+  const loot = new Group();
+  loot.userData.name = 'LOOT_RECEPTION_R01';
+  const largeLootMesh = box('child', 0, 0, 0);
+  loot.add(largeLootMesh);
+  const smallProp = box('PROP_Mug', 0, 0, 0);
+  smallProp.scale.setScalar(0.4);
+  const largeProp = box('PROP_Cabinet', 0, 0, 0);
+  const threshold = box('PROP_Threshold', 0, 0, 0);
+  threshold.scale.setScalar(0.75);
+  root.add(loot, smallProp, largeProp, threshold);
+
+  parseBlenderLevel(root);
+  for (const mesh of [largeLootMesh, smallProp]) {
+    expect(mesh.castShadow).toBe(false);
+    expect(mesh.receiveShadow).toBe(true);
+  }
+  expect(largeProp.castShadow).toBe(true);
+  expect(threshold.castShadow).toBe(true);
 });

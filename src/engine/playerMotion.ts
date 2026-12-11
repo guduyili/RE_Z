@@ -5,11 +5,11 @@ import { runtimeState } from './runtimeState';
 export function getMovement(
   right: number, forward: number, sprint: boolean, aiming: boolean, status: HealthStatus, yaw: number,
 ): { x: number; z: number; sprinting: boolean } {
-  const sprinting = sprint && forward > 0 && right === 0 && !aiming;
+  const sprinting = sprint && forward > 0 && Math.abs(right) <= 0.35 && !aiming;
   let speed: number = status === 'DANGER' ? MOVEMENT_SPEEDS.dangerWalk : MOVEMENT_SPEEDS.walk;
   if (aiming) speed = MOVEMENT_SPEEDS.aimWalk;
   if (sprinting) speed = MOVEMENT_SPEEDS.sprint;
-  const length = Math.hypot(right, forward) || 1;
+  const length = Math.max(1, Math.hypot(right, forward));
   const sin = Math.sin(yaw);
   const cos = Math.cos(yaw);
   return {

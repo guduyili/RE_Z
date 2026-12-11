@@ -6,6 +6,7 @@ import { ROOMS } from '../config/level';
 import { runtimeState } from '../engine/runtimeState';
 import { requestGamePointerLock } from '../scene/pointerLock';
 import { getWhiteboxInteraction } from '../scene/whiteboxInteractions';
+import { requiresPointerLock, selectEffectiveControlScheme, useControlStore } from '../store/useControlStore';
 import { useGameStore } from '../store/useGameStore';
 import { useInventoryStore } from '../store/useInventoryStore';
 
@@ -15,7 +16,8 @@ function drawDamageFlash(element: HTMLDivElement | null, pulse: number): void {
   if (element.style.opacity !== opacity) element.style.opacity = opacity;
 }
 
-function useRuntimeHud() {
+function useRuntimeHud(scheme: ReturnType<typeof selectEffectiveControlScheme>) {
+  const needsLock = requiresPointerLock(scheme);
   const crosshair = useRef<HTMLDivElement>(null);
   const cooldown = useRef<HTMLSpanElement>(null);
   const cooldownText = useRef<HTMLSpanElement>(null);
@@ -32,7 +34,7 @@ function useRuntimeHud() {
         pointerLockNeedsClick, isPointerLocked, weaponKick, playerHurtFlash } = runtimeState;
       drawDamageFlash(damageFlash.current, playerHurtFlash);
       if (crosshair.current) {
-        crosshair.current.hidden = !isAiming || !isPointerLocked;
+        crosshair.current.hidden = !isAiming || (!isPointerLocked && needsLock);
         crosshair.current.style.setProperty('--radius', `${(crosshairRadiusPx + 7 * weaponKick).toFixed(2)}px`);
         crosshair.current.dataset.focused = String(isFocused);
       }
@@ -43,11 +45,11 @@ function useRuntimeHud() {
         if (cooldownText.current.textContent !== text) cooldownText.current.textContent = text;
       }
       if (reload.current) reload.current.hidden = reloadCooldownRemaining === 0;
-      if (lockPrompt.current) lockPrompt.current.hidden = !pointerLockNeedsClick;
+      if (lockPrompt.current) lockPrompt.current.hidden = !needsLock || !pointerLockNeedsClick;
       if (interaction.current && now >= nextInteractionCheck) {
         nextInteractionCheck = now + 80;
         const nearby = getWhiteboxInteraction();
-        const text = nearby ? `${nearby.perform ? '[E] ' : ''}${nearby.label}` : '';
+        const text = nearby ? `${nearby.perform && scheme !== 'touch' ? '[E] ' : ''}${nearby.label}` : '';
         interaction.current.hidden = !nearby;
         if (interaction.current.textContent !== text) interaction.current.textContent = text;
       }
@@ -55,12 +57,15 @@ function useRuntimeHud() {
     };
     frame = requestAnimationFrame(draw);
     return () => cancelAnimationFrame(frame);
-  }, []);
+  }, [needsLock, scheme]);
 
   return { crosshair, cooldown, cooldownText, lockPrompt, interaction, reload, damageFlash };
 }
 
-function PlayingHud({ refs }: { refs: ReturnType<typeof useRuntimeHud> }) {
+function PlayingHud({ refs, scheme }: {
+  refs: ReturnType<typeof useRuntimeHud>;
+  scheme: ReturnType<typeof selectEffectiveControlScheme>;
+}) {
   const hp = useGameStore((state) => state.hp);
   const status = useGameStore((state) => state.healthStatus);
   const room = useGameStore((state) => state.currentRoom);
@@ -91,13 +96,19 @@ function PlayingHud({ refs }: { refs: ReturnType<typeof useRuntimeHud> }) {
             <strong>{String(magazine).padStart(2, '0')}</strong><span>/ {String(reserve).padStart(2, '0')}</span>
           </div>
         </div>
-        <div className="hud-combat-controls">按住右键举枪 · 左键开火 · R 换弹 · 1/2 切枪</div>
+        {scheme === 'mouse' && <div className="hud-combat-controls">按住右键举枪 · 左键开火 · R 换弹 · 1/2 切枪</div>}
+        {scheme !== 'touch' && (
+          <div className="hud-combat-controls hud-keyboard-controls" data-trackpad={scheme === 'trackpad'}>
+            Q 切换举枪 · J 开火 · 方向键视角 · M 地图
+            {scheme === 'trackpad' && <span>按住拖动转向 · 轻点开火</span>}
+          </div>
+        )}
         <div className="hud-tools">
-          <span><kbd>F</kbd> 手电 {flashlightOn ? '开启' : '关闭'}</span>
+          <span>{scheme !== 'touch' && <kbd>F</kbd>} 手电 {flashlightOn ? '开启' : '关闭'}</span>
           <span ref={refs.reload} hidden>装填中</span>
         </div>
         <div className="hud-shove">
-          <span><kbd>V</kbd> 枪托推击</span><span ref={refs.cooldownText}>就绪</span>
+          <span>{scheme !== 'touch' && <kbd>V</kbd>} 枪托推击</span><span ref={refs.cooldownText}>就绪</span>
           <div className="hud-meter" aria-hidden="true"><span ref={refs.cooldown} /></div>
         </div>
       </div>
@@ -138,13 +149,14 @@ function HudToast() {
 export function HudOverlay() {
   const playing = useGameStore((state) => state.mode === 'PLAYING');
   const room = useGameStore((state) => state.currentRoom);
-  const refs = useRuntimeHud();
+  const scheme = useControlStore(selectEffectiveControlScheme);
+  const refs = useRuntimeHud(scheme);
   useEffect(() => { audioManager.syncRoomAmbience(room); }, [room]);
   return (
     <>
       <div className="game-hud">
         <div className="hud-damage-flash" data-testid="hud-damage-flash" ref={refs.damageFlash} aria-hidden="true" />
-        {playing && <PlayingHud refs={refs} />}
+        {playing && <PlayingHud refs={refs} scheme={scheme} />}
       </div>
       <HudToast />
     </>

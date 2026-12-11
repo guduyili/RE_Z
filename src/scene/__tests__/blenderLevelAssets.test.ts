@@ -56,6 +56,7 @@ describe('GLB 资产加载', () => {
       expect(level.parsed.colliders).toHaveLength(1);
       const walkable = level.parsed.walkableMeshes[0];
       expect(walkable).toBeInstanceOf(Mesh);
+      if (!walkable) throw new Error('GLB 缺少预期的导航网格');
       expect(walkable.material).toBeInstanceOf(MeshStandardMaterial);
       expect(walkable.material).toMatchObject({ lightMap: texture, lightMapIntensity: 0.7 });
       expect(loadTexture).toHaveBeenCalledWith('https://example.test/baked.png');
