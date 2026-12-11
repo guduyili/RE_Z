@@ -3,7 +3,7 @@ import { CapsuleCollider, RigidBody, useBeforePhysicsStep, useRapier } from '@re
 import type { RapierRigidBody } from '@react-three/rapier';
 import { useEffect, useRef, useState } from 'react';
 import type { RefObject } from 'react';
-import type { Group, Mesh } from 'three';
+import type { Group } from 'three';
 import { audioManager } from '../audio/AudioManager';
 import { ALLOW_HIP_FIRE, COLLISION } from '../config/combat';
 import { findRoomAt, PLAYER_SPAWN, ROOMS, WALKIE_R02 } from '../config/level';
@@ -15,6 +15,8 @@ import { devTuning } from './devTuning';
 import { mountE2EBridge } from './e2eBridge';
 import { createCameraRig, updateShoulderCamera } from './playerCamera';
 import { usePlayerInput } from './usePlayerInput';
+import { WeaponRig } from './WeaponRig';
+import type { WeaponRigHandle } from './WeaponRig';
 import { createShotRay, fireWhiteboxShot } from './whiteboxShooting';
 import { performEmergencyShove } from './zombieActions';
 
@@ -55,21 +57,7 @@ function updateSpatialAudio(): void {
   audioManager.updateListener(playerPosition, yaw);
 }
 
-function updateImpact(marker: Mesh, cameraX: number, cameraY: number, cameraZ: number): void {
-  const hit = runtimeState.lastHitMarker;
-  const age = hit ? performance.now() - hit.atMs : Infinity;
-  marker.visible = hit !== null && age < 210;
-  if (!hit || !marker.visible) return;
-  // Pull the visible flash just in front of the surface. The recorded hit stays on it.
-  const dx = cameraX - hit.x;
-  const dy = cameraY - hit.y;
-  const dz = cameraZ - hit.z;
-  const offset = 0.025 / (Math.hypot(dx, dy, dz) || 1);
-  marker.position.set(hit.x + dx * offset, hit.y + dy * offset, hit.z + dz * offset);
-  marker.scale.setScalar(1 - 0.7 * age / 210);
-}
-
-function PlayerSilhouette() {
+function PlayerSilhouette({ weapon }: { weapon: RefObject<WeaponRigHandle | null> }) {
   return (
     <>
       <mesh position={[0, 0.14, 0]} receiveShadow>
@@ -90,6 +78,7 @@ function PlayerSilhouette() {
           <meshStandardMaterial color="#283336" roughness={0.95} />
         </mesh>
       ))}
+      <WeaponRig ref={weapon} />
     </>
   );
 }
@@ -122,13 +111,32 @@ function resetPlayer(body: RapierRigidBody, rig: ReturnType<typeof createCameraR
   rig.armLength = 0;
 }
 
+function useDevCombatBridge(
+  player: RefObject<RapierRigidBody | null>, silhouette: RefObject<Group | null>,
+  weapon: RefObject<WeaponRigHandle | null>, rig: ReturnType<typeof createCameraRig>, physics: ReturnType<typeof useRapier>,
+): void {
+  const getScene = useThree(({ get }) => get);
+  useEffect(() => {
+    const body = player.current;
+    if (!import.meta.env.DEV || !body) return;
+    return mountE2EBridge(body, (updateCamera = true) => {
+      const state = getScene();
+      if (updateCamera) {
+        updateShoulderCamera(rig, state.camera, body, physics, 0.1);
+        if (silhouette.current) silhouette.current.rotation.y = runtimeState.yaw;
+        weapon.current?.update(0);
+      }
+      return state;
+    }, () => performEmergencyShove(physics));
+  }, [getScene, physics, player, rig, silhouette, weapon]);
+}
+
 export function PlayerController() {
   const physics = useRapier();
   const player = useRef<RapierRigidBody>(null);
   const silhouette = useRef<Group>(null);
-  const marker = useRef<Mesh>(null);
+  const weapon = useRef<WeaponRigHandle>(null);
   const canvas = useThree(({ gl }) => gl.domElement);
-  const getScene = useThree(({ get }) => get);
   const input = usePlayerInput(canvas);
   const [rig] = useState(createCameraRig);
   const [shotRay] = useState(createShotRay);
@@ -137,15 +145,7 @@ export function PlayerController() {
   const hasCameraPose = useRef(false);
 
   useCharacterMovement(player, input);
-  useEffect(() => {
-    const body = player.current;
-    if (!import.meta.env.DEV || !body) return;
-    return mountE2EBridge(body, (updateCamera = true) => {
-      const state = getScene();
-      if (updateCamera) updateShoulderCamera(rig, state.camera, body, physics, 0.1);
-      return state;
-    }, () => performEmergencyShove(physics));
-  }, [getScene, physics, rig]);
+  useDevCombatBridge(player, silhouette, weapon, rig, physics);
 
   useFrame((state, delta) => {
     const body = player.current;
@@ -174,26 +174,21 @@ export function PlayerController() {
         silhouette.current.rotation.y = runtimeState.yaw;
       }
       if (active && input.shoveQueued) performEmergencyShove(physics);
+      // Sample the muzzle after the body pose, before the shot takes its visual start point.
+      weapon.current?.update(step);
       if (active && input.shotQueued && (runtimeState.isAiming || ALLOW_HIP_FIRE)) fireWhiteboxShot(shotRay, state);
     }
     input.shotQueued = false;
     input.shoveQueued = false;
     input.lookTravel = 0;
-    if (marker.current) updateImpact(marker.current, state.camera.position.x, state.camera.position.y, state.camera.position.z);
   });
 
   return (
-    <>
-      <RigidBody ref={player} name="陈屿" colliders={false} position={spawn} enabledRotations={[false, false, false]}
-        friction={0} ccd>
-        <CapsuleCollider args={[COLLISION.playerCapsuleHalfHeight, COLLISION.playerRadius]}
-          friction={0} frictionCombineRule={physics.rapier.CoefficientCombineRule.Min} />
-        <group ref={silhouette}><PlayerSilhouette /></group>
-      </RigidBody>
-      <mesh ref={marker} visible={false} renderOrder={2}>
-        <sphereGeometry args={[0.068, 12, 8]} />
-        <meshBasicMaterial color="#ffb65f" toneMapped={false} />
-      </mesh>
-    </>
+    <RigidBody ref={player} name="陈屿" colliders={false} position={spawn} enabledRotations={[false, false, false]}
+      friction={0} ccd>
+      <CapsuleCollider args={[COLLISION.playerCapsuleHalfHeight, COLLISION.playerRadius]}
+        friction={0} frictionCombineRule={physics.rapier.CoefficientCombineRule.Min} />
+      <group ref={silhouette}><PlayerSilhouette weapon={weapon} /></group>
+    </RigidBody>
   );
 }

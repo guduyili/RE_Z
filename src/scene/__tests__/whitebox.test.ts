@@ -1,6 +1,6 @@
 import Rapier from '@dimforge/rapier3d-compat';
 import type { RigidBody, World } from '@dimforge/rapier3d-compat';
-import { BoxGeometry, Group, Mesh, MeshBasicMaterial, PerspectiveCamera, Scene } from 'three';
+import { BoxGeometry, Group, Mesh, MeshBasicMaterial, PerspectiveCamera, Scene, Vector3 } from 'three';
 import { beforeAll, beforeEach, expect, it, vi } from 'vitest';
 import { COLLISION } from '../../config/combat';
 import { DOORS, findRoomAt, getDoorPanel, LEVEL_BOXES, PROPS, SHOT_SURFACES_NAME } from '../../config/level';
@@ -11,6 +11,7 @@ import { useInventoryStore } from '../../store/useInventoryStore';
 import { createCameraRig, updateShoulderCamera } from '../playerCamera';
 import { getWhiteboxInteraction, isDoorOpen } from '../whiteboxInteractions';
 import { createShotRay, fireWhiteboxShot } from '../whiteboxShooting';
+import { ZOMBIE_SHOT_SURFACES } from '../zombieRig';
 
 beforeAll(async () => {
   await Rapier.init();
@@ -96,9 +97,82 @@ it('keeps the camera an extra 0.15m before a wall and ignores the player capsule
     world.step();
     for (let frame = 0; frame < 60; frame++) updateShoulderCamera(rig, camera, player, { world, rapier: Rapier }, 1 / 60);
     expect(camera.position.z).toBeCloseTo(2.2);
+    const restPosition = camera.position.clone();
+    runtimeState.recoilPitch = 0.055;
+    updateShoulderCamera(rig, camera, player, { world, rapier: Rapier }, 0);
+    expect(camera.position.toArray()).toEqual(restPosition.toArray());
+    expect(camera.getWorldDirection(new Vector3()).y).toBeCloseTo(Math.sin(0.055));
   } finally {
     world.free();
   }
+});
+
+it('writes world-space normals and decals on rotated surfaces while tracing from the visual muzzle', () => {
+  const scene = new Scene();
+  const camera = new PerspectiveCamera(48, 1, 0.055, 55);
+  camera.position.set(0, 1.4, 2);
+  const surfaces = new Group();
+  surfaces.name = SHOT_SURFACES_NAME;
+  surfaces.rotation.y = Math.PI / 4;
+  const wall = new Mesh(new BoxGeometry(4, 3, 0.2), new MeshBasicMaterial());
+  surfaces.add(wall);
+  scene.add(surfaces);
+  Object.assign(runtimeState.muzzlePosition, { x: 0.9, y: 1.1, z: 1.2 });
+
+  try {
+    const shot = createShotRay();
+    fireWhiteboxShot(shot, { scene, camera, size: { width: 800, height: 800, top: 0, left: 0 } }, { focused: false, spread: 0 });
+    const decal = runtimeState.bulletDecals.entries.find(({ active }) => active);
+    const visual = runtimeState.tracers.find(({ durationMs }) => durationMs > 0);
+    expect(shot.raycaster.ray.origin.toArray()).toEqual(camera.position.toArray());
+    expect(decal?.normal.x).toBeCloseTo(Math.SQRT1_2);
+    expect(decal?.normal.z).toBeCloseTo(Math.SQRT1_2);
+    expect(decal?.position.x).toBeCloseTo(0.008 * Math.SQRT1_2, 5);
+    expect(runtimeState.impactParticles.entries.some(({ active, kind }) => active && kind === 'spark')).toBe(true);
+    expect(visual).toMatchObject({ start: runtimeState.muzzlePosition, durationMs: 55 });
+    expect(visual?.end.z).toBeCloseTo(Math.SQRT2 * 0.1);
+    expect(runtimeState.muzzleFlash).toMatchObject({ active: true, durationMs: 65 });
+    expect(runtimeState.recoilPitch).toBeCloseTo(0.022);
+  } finally {
+    wall.geometry.dispose();
+    wall.material.dispose();
+  }
+});
+
+it('sprays blood when hitting a live zombie and leaves the decal pool unchanged', () => {
+  const scene = new Scene();
+  const camera = new PerspectiveCamera(48, 1, 0.055, 55);
+  const zombies = new Group();
+  zombies.name = ZOMBIE_SHOT_SURFACES;
+  const zombie = new Group();
+  zombie.name = 'zombie_a';
+  const torso = new Mesh(new BoxGeometry(0.45, 0.5, 0.3), new MeshBasicMaterial());
+  torso.position.z = -2;
+  torso.userData = { isShootableTarget: true, hitZone: 'torso', zombieId: 'zombie_a' };
+  zombie.add(torso);
+  zombies.add(zombie);
+  scene.add(zombies);
+
+  try {
+    fireWhiteboxShot(createShotRay(), { scene, camera, size: { width: 800, height: 800, top: 0, left: 0 } },
+      { focused: false, spread: 0 });
+    expect(runtimeState.zombies.zombie_a.hp).toBe(100);
+    expect(runtimeState.impactParticles.entries.some(({ active, kind }) => active && kind === 'blood')).toBe(true);
+    expect(runtimeState.bulletDecals.entries.some(({ active }) => active)).toBe(false);
+  } finally {
+    torso.geometry.dispose();
+    torso.material.dispose();
+  }
+});
+
+it('uses actual mitigated HP loss for the player damage pulse', () => {
+  const game = useGameStore.getState();
+  game.healPlayer(10, 15);
+  game.applyDamage(0);
+  expect(runtimeState.playerHurtFlash).toBe(0);
+  game.applyDamage(20);
+  expect(useGameStore.getState().hp).toBe(84);
+  expect(runtimeState.playerHurtFlash).toBeCloseTo(0.85);
 });
 
 it('fires from the camera center, shows the correct impact and lets a wall occlude the target', () => {
@@ -132,6 +206,7 @@ it('fires from the camera center, shows the correct impact and lets a wall occlu
     fireWhiteboxShot(shot, state);
     expect(runtimeState.lastHitMarker?.z).toBeCloseTo(-1.9);
     expect(runtimeState.lastHitMarker?.hitZone).toBe('head');
+    expect(runtimeState.impactParticles.entries.some(({ active, kind }) => active && kind === 'blood')).toBe(true);
     expect(useGameStore.getState().stats).toMatchObject({ shotsFired: 2, shotsHit: 1 });
     expect(useInventoryStore.getState().items[0]?.loadedAmmo).toBe(4);
   } finally {

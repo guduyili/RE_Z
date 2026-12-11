@@ -85,6 +85,23 @@ function handleInteractionKey(event: KeyboardEvent): boolean {
   return true;
 }
 
+function createCombatMouseHandler(input: PlayerInput): (event: MouseEvent) => void {
+  let lastAimToastAt = -Infinity;
+  return (event) => {
+    if (!canControl()) return;
+    if (event.button === 2) input.aiming = true;
+    if (event.button !== 0) return;
+    if (input.aiming || ALLOW_HIP_FIRE) {
+      input.shotQueued = true;
+      return;
+    }
+    const nowMs = performance.now();
+    if (nowMs - lastAimToastAt < 4_000) return;
+    lastAimToastAt = nowMs;
+    useGameStore.getState().showToast('请先按住鼠标右键举枪，再按左键开火');
+  };
+}
+
 export function usePlayerInput(canvas: RootState['gl']['domElement']): PlayerInput {
   const [input] = useState<PlayerInput>(() => ({ keys: new Set(), aiming: false, lookTravel: 0, shotQueued: false, shoveQueued: false }));
   useEffect(() => {
@@ -112,11 +129,7 @@ export function usePlayerInput(canvas: RootState['gl']['domElement']): PlayerInp
       runtimeState.pitch = pitch;
       input.lookTravel += Math.hypot(yawDelta, pitch - oldPitch);
     };
-    const mousedown = (event: MouseEvent) => {
-      if (!canControl()) return;
-      if (event.button === 2) input.aiming = true;
-      if (event.button === 0 && (input.aiming || ALLOW_HIP_FIRE)) input.shotQueued = true;
-    };
+    const mousedown = createCombatMouseHandler(input);
     const mouseup = (event: MouseEvent) => {
       if (event.button === 2) input.aiming = false;
     };

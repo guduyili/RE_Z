@@ -3,6 +3,7 @@ import { audioManager } from '../audio/AudioManager';
 import { COLLISION, EMERGENCY_SHOVE } from '../config/combat';
 import { findRoomAt } from '../config/level';
 import type { ZombieId } from '../config/zombies';
+import { SHOVE_ANIMATION_SEC } from '../engine/combatFxPool';
 import { runtimeState } from '../engine/runtimeState';
 import type { Position } from '../engine/runtimeState';
 import { getZombieBlockingRadius, resolveEmergencyShove } from '../engine/zombieCombat';
@@ -57,6 +58,7 @@ export function performEmergencyShove(physics: PhysicsContext): ZombieId[] {
   if (useGameStore.getState().mode !== 'PLAYING' || runtimeState.shoveCooldownRemaining > 0) return [];
   const { playerPosition, yaw, zombies } = runtimeState;
   runtimeState.shoveCooldownRemaining = EMERGENCY_SHOVE.cooldownSec;
+  runtimeState.shoveAnimRemaining = SHOVE_ANIMATION_SEC;
   audioManager.playSfx('shoveWhoosh');
   const candidates = Object.values(zombies).filter(({ position, hp, spawned }) =>
     spawned && hp > 0 && Math.hypot(position.x - playerPosition.x, position.z - playerPosition.z) <= EMERGENCY_SHOVE.rangeMeters

@@ -21,6 +21,15 @@ export function createCameraRig(): CameraRig {
   };
 }
 
+function setCameraLook(rig: CameraRig, camera: RootState['camera'], yaw: number, pitch: number, nowMs: number): void {
+  const { recoilPitch, screenShakeIntensity } = runtimeState;
+  const shake = screenShakeIntensity * 0.006;
+  const lookYaw = yaw + Math.sin(nowMs * 0.056) * shake;
+  const lookPitch = pitch + recoilPitch + Math.sin(nowMs * 0.071) * shake;
+  rig.lookAt.set(-Math.sin(lookYaw) * Math.cos(lookPitch), Math.sin(lookPitch), -Math.cos(lookYaw) * Math.cos(lookPitch));
+  camera.lookAt(rig.lookAt.add(camera.position));
+}
+
 export function updateShoulderCamera(
   rig: CameraRig,
   camera: RootState['camera'],
@@ -31,7 +40,7 @@ export function updateShoulderCamera(
 ): number {
   const { playerPosition: { x, y, z }, pitch, isAiming } = runtimeState;
   const yaw = runtimeState.yaw + titleYaw;
-  const { forward, right, shoulder, arm, lookAt } = rig;
+  const { forward, right, shoulder, arm } = rig;
   forward.set(-Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), -Math.cos(yaw) * Math.cos(pitch));
   right.set(Math.cos(yaw), 0, -Math.sin(yaw));
   rig.aimBlend = MathUtils.damp(rig.aimBlend, Number(isAiming), 12, delta);
@@ -48,7 +57,7 @@ export function updateShoulderCamera(
   const limit = wall ? Math.max(0, wall.timeOfImpact - 0.15) : desiredLength;
   rig.armLength = Math.min(limit, MathUtils.damp(rig.armLength, limit, 14, delta));
   camera.position.copy(shoulder).addScaledVector(arm, rig.armLength);
-  camera.lookAt(lookAt.copy(camera.position).add(forward));
+  setCameraLook(rig, camera, yaw, pitch, performance.now());
   if ('fov' in camera) {
     const fov = MathUtils.lerp(61, 48, aim);
     if (Math.abs(fov - camera.fov) > 0.015) {

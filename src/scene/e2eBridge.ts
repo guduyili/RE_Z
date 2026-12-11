@@ -24,6 +24,18 @@ function getSnapshot() {
   });
 }
 
+function getCombatFx() {
+  const { bulletDecals, impactParticles, playerHurtFlash, recoilPitch, muzzlePosition } = runtimeState;
+  const particles = impactParticles.entries.filter(({ active }) => active);
+  return {
+    activeDecals: bulletDecals.entries.filter(({ active }) => active).length,
+    activeParticles: particles.length,
+    activeBloodParticles: particles.filter(({ kind }) => kind === 'blood').length,
+    playerHurtFlash, recoilPitch, muzzlePosition: { ...muzzlePosition },
+    equippedWeapon: useGameStore.getState().equippedWeapon,
+  };
+}
+
 function getZombies() {
   return mapZombies((id) => {
     const { hp, spawned, awake, position, state, blockingRadius } = runtimeState.zombies[id];
@@ -55,6 +67,8 @@ interface E2EBridge {
   interact(): void;
   getSnapshot: typeof getSnapshot;
   getZombies: typeof getZombies;
+  getCombatFx: typeof getCombatFx;
+  triggerTestDamage(amount: number): void;
   getLighting(): ReturnType<typeof inspectLighting>;
   aimAndShootZombie(id: ZombieId, hitZone: HitZone, focused?: boolean): void;
   shove(): ZombieId[];
@@ -104,6 +118,8 @@ export function mountE2EBridge(
     interact() { getWhiteboxInteraction()?.perform?.(); },
     getSnapshot,
     getZombies,
+    getCombatFx,
+    triggerTestDamage: (amount) => useGameStore.getState().applyDamage(amount),
     getLighting: () => inspectLighting(getShotScene(false)),
     aimAndShootZombie(id, hitZone, focused = false) {
       const { spawned, hp } = runtimeState.zombies[id];

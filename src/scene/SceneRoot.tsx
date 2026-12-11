@@ -6,6 +6,7 @@ import { ACESFilmicToneMapping } from 'three';
 import { optionalLevelAsset } from '../schemas/blenderLevel';
 import { useGameStore } from '../store/useGameStore';
 import { useGraphicsStore } from '../store/useGraphicsStore';
+import { CombatEffects } from './CombatEffects';
 import { devTuning, togglePowerPreview } from './devTuning';
 import { LevelLoader } from './LevelLoader';
 import type { LevelLoaderProps } from './LevelLoader';
@@ -43,6 +44,7 @@ function GameWorld(levelOptions: SceneLevelOptions) {
       <PlayerController />
       <LevelLoader {...levelOptions}>{(level) => <ZombieSystem level={level} />}</LevelLoader>
       <LightingRig />
+      <CombatEffects />
     </Physics>
   );
 }

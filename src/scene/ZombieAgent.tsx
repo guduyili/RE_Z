@@ -2,7 +2,7 @@ import { useFrame } from '@react-three/fiber';
 import { CapsuleCollider, RigidBody, useBeforePhysicsStep } from '@react-three/rapier';
 import type { RapierCollider, RapierRigidBody } from '@react-three/rapier';
 import { useEffect, useRef, useState } from 'react';
-import { MathUtils, Mesh } from 'three';
+import { MathUtils, Mesh, MeshStandardMaterial } from 'three';
 import { COLLISION, KNEE_STAGGER } from '../config/combat';
 import { ZOMBIES } from '../config/zombies';
 import type { ZombieId } from '../config/zombies';
@@ -22,10 +22,36 @@ function createRig(id: ZombieId) {
     root, hips: bone('Hips'), spine: bone('Spine1'), head: bone('Head'),
     leftLeg: bone('LeftLeg'), rightLeg: bone('RightLeg'), leftShin: bone('LeftShin'), rightShin: bone('RightShin'),
     leftArm: bone('LeftArm'), rightArm: bone('RightArm'),
+    hitMaterials: [] as MeshStandardMaterial[], damagePulse: 0, flashUntilMs: 0,
   };
+  for (const mesh of [...(rig.spine?.children ?? []), ...(rig.head?.children ?? [])]) {
+    if (!(mesh instanceof Mesh) || !(mesh.material instanceof MeshStandardMaterial)) continue;
+    mesh.material.emissive.set('#8b1b22');
+    mesh.material.emissiveIntensity = 0;
+    rig.hitMaterials.push(mesh.material);
+  }
   root.position.set(...ZOMBIES[id].position);
   root.visible = runtimeState.zombies[id].spawned;
   return rig;
+}
+
+function updateDamageFlash(rig: ReturnType<typeof createRig>, zombie: ZombieRuntime, fresh: boolean): void {
+  const hitFlashMs = 110;
+  if (fresh) {
+    rig.damagePulse = zombie.damagePulse;
+    rig.flashUntilMs = 0;
+    for (const material of rig.hitMaterials) material.emissiveIntensity = 0;
+    return;
+  }
+  if (!rig.flashUntilMs && rig.damagePulse === zombie.damagePulse) return;
+  const nowMs = performance.now();
+  if (rig.damagePulse !== zombie.damagePulse) {
+    rig.damagePulse = zombie.damagePulse;
+    rig.flashUntilMs = nowMs + hitFlashMs;
+  }
+  const remaining = Math.max(0, (rig.flashUntilMs - nowMs) / hitFlashMs);
+  if (remaining === 0) rig.flashUntilMs = 0;
+  for (const material of rig.hitMaterials) material.emissiveIntensity = 1.8 * remaining;
 }
 
 function poseFor(zombie: ZombieRuntime) {
@@ -106,6 +132,7 @@ export function ZombieAgent({ id }: { id: ZombieId }) {
   useFrame((_, delta) => {
     const zombie = runtimeState.zombies[id];
     const fresh = previous.current !== zombie;
+    updateDamageFlash(rig, zombie, fresh);
     if (!fresh && useGameStore.getState().mode !== 'PLAYING') return;
     previous.current = zombie;
     updateRig(rig, zombie, fresh ? 1 : 1 - Math.exp(-20 * delta));

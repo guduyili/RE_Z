@@ -9,6 +9,12 @@ import { getWhiteboxInteraction } from '../scene/whiteboxInteractions';
 import { useGameStore } from '../store/useGameStore';
 import { useInventoryStore } from '../store/useInventoryStore';
 
+function drawDamageFlash(element: HTMLDivElement | null, pulse: number): void {
+  if (!element) return;
+  const opacity = String(Math.round(pulse * 1_000) / 1_000);
+  if (element.style.opacity !== opacity) element.style.opacity = opacity;
+}
+
 function useRuntimeHud() {
   const crosshair = useRef<HTMLDivElement>(null);
   const cooldown = useRef<HTMLSpanElement>(null);
@@ -16,16 +22,18 @@ function useRuntimeHud() {
   const lockPrompt = useRef<HTMLButtonElement>(null);
   const interaction = useRef<HTMLDivElement>(null);
   const reload = useRef<HTMLSpanElement>(null);
+  const damageFlash = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     let frame = 0;
     let nextInteractionCheck = 0;
     const draw = (now: number) => {
       const { isAiming, isFocused, crosshairRadiusPx, shoveCooldownRemaining, reloadCooldownRemaining,
-        pointerLockNeedsClick, isPointerLocked } = runtimeState;
+        pointerLockNeedsClick, isPointerLocked, weaponKick, playerHurtFlash } = runtimeState;
+      drawDamageFlash(damageFlash.current, playerHurtFlash);
       if (crosshair.current) {
         crosshair.current.hidden = !isAiming || !isPointerLocked;
-        crosshair.current.style.setProperty('--radius', `${crosshairRadiusPx.toFixed(2)}px`);
+        crosshair.current.style.setProperty('--radius', `${(crosshairRadiusPx + 7 * weaponKick).toFixed(2)}px`);
         crosshair.current.dataset.focused = String(isFocused);
       }
       const progress = 1 - shoveCooldownRemaining / EMERGENCY_SHOVE.cooldownSec;
@@ -49,10 +57,10 @@ function useRuntimeHud() {
     return () => cancelAnimationFrame(frame);
   }, []);
 
-  return { crosshair, cooldown, cooldownText, lockPrompt, interaction, reload };
+  return { crosshair, cooldown, cooldownText, lockPrompt, interaction, reload, damageFlash };
 }
 
-function PlayingHud() {
+function PlayingHud({ refs }: { refs: ReturnType<typeof useRuntimeHud> }) {
   const hp = useGameStore((state) => state.hp);
   const status = useGameStore((state) => state.healthStatus);
   const room = useGameStore((state) => state.currentRoom);
@@ -62,10 +70,9 @@ function PlayingHud() {
   const { ammoItemId } = WEAPONS[weapon];
   const magazine = items.find(({ itemId }) => itemId === weapon)?.loadedAmmo ?? 0;
   const reserve = items.reduce((sum, item) => sum + (item.itemId === ammoItemId ? item.quantity : 0), 0);
-  const refs = useRuntimeHud();
 
   return (
-    <div className="game-hud">
+    <>
       <div className="hud-crosshair" ref={refs.crosshair} aria-hidden="true" hidden>
         <i /><i /><i /><i />
       </div>
@@ -84,6 +91,7 @@ function PlayingHud() {
             <strong>{String(magazine).padStart(2, '0')}</strong><span>/ {String(reserve).padStart(2, '0')}</span>
           </div>
         </div>
+        <div className="hud-combat-controls">按住右键举枪 · 左键开火 · R 换弹 · 1/2 切枪</div>
         <div className="hud-tools">
           <span><kbd>F</kbd> 手电 {flashlightOn ? '开启' : '关闭'}</span>
           <span ref={refs.reload} hidden>装填中</span>
@@ -98,7 +106,7 @@ function PlayingHud() {
         onClick={() => { void requestGamePointerLock(); }}>
         点击画面恢复视角锁定
       </button>
-    </div>
+    </>
   );
 }
 
@@ -130,6 +138,15 @@ function HudToast() {
 export function HudOverlay() {
   const playing = useGameStore((state) => state.mode === 'PLAYING');
   const room = useGameStore((state) => state.currentRoom);
+  const refs = useRuntimeHud();
   useEffect(() => { audioManager.syncRoomAmbience(room); }, [room]);
-  return <>{playing && <PlayingHud />}<HudToast /></>;
+  return (
+    <>
+      <div className="game-hud">
+        <div className="hud-damage-flash" data-testid="hud-damage-flash" ref={refs.damageFlash} aria-hidden="true" />
+        {playing && <PlayingHud refs={refs} />}
+      </div>
+      <HudToast />
+    </>
+  );
 }

@@ -6,6 +6,7 @@ import type { DocumentId } from '../config/documents';
 import { ITEMS } from '../config/items';
 import type { DoorId, RoomId } from '../config/level';
 import type { ZombieId } from '../config/zombies';
+import { applyHurtImpulse } from '../engine/combatFxPool';
 import { resetRuntimeState, restoreZombieRuntime, runtimeState } from '../engine/runtimeState';
 import { setZombieState } from '../engine/zombieCombat';
 import { initialZombieSnapshots, isZombieSnapshot, readGameSave } from '../schemas/game';
@@ -159,7 +160,9 @@ function createPlayerActions(set: SetGameState, get: GetGameState) {
       if (!Number.isFinite(amount) || amount <= 0 || state.hp === 0 || state.mode === 'CLEAR') return;
       const reduction = Date.now() < state.damageReductionUntilMs ? ITEMS.herb_gr.damageReduction.fraction : 0;
       const hp = Math.max(0, state.hp - amount * (1 - reduction));
+      if (hp === state.hp) return;
       const update = hp === 0 ? modeUpdate(state, 'GAMEOVER') : { stats: state.stats };
+      applyHurtImpulse(runtimeState, state.hp - hp);
       set({ ...update, hp, healthStatus: getHealthStatus(hp),
         stats: { ...update.stats, damageTakenCount: update.stats.damageTakenCount + 1 } });
     },

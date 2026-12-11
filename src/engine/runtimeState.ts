@@ -1,25 +1,23 @@
-import { FOCUS } from '../config/combat';
+import { FOCUS, WEAPONS } from '../config/combat';
 import type { HitZone } from '../config/combat';
 import { PLAYER_SPAWN } from '../config/level';
 import type { RoomId } from '../config/level';
 import { mapZombies } from '../config/zombies';
 import type { ZombieId } from '../config/zombies';
 import type { ZombieSnapshot } from '../schemas/game';
+import { createBulletDecalPool, createCombatFeedback, createImpactParticlePool } from './combatFxPool';
+import type { CombatFeedback, Position } from './combatFxPool';
 import { createZombieRuntime } from './zombieCombat';
 import type { ZombieRuntime } from './zombieCombat';
 
-export interface Position {
-  x: number;
-  y: number;
-  z: number;
-}
+export type { Position } from './combatFxPool';
 
 interface HitMarker extends Position {
   atMs: number;
   hitZone: HitZone | null;
 }
 
-interface RuntimeState {
+interface RuntimeState extends CombatFeedback {
   playerPosition: Position;
   yaw: number;
   pitch: number;
@@ -38,6 +36,11 @@ interface RuntimeState {
   lastPointerUnlockTime: number;
   pointerLockNeedsClick: boolean;
   lastHitMarker: HitMarker | null;
+  muzzlePosition: Position;
+  muzzleFlash: { active: boolean; atMs: number; durationMs: number; scale: number; roll: number };
+  tracers: { start: Position; end: Position; atMs: number; durationMs: number }[];
+  bulletDecals: ReturnType<typeof createBulletDecalPool>;
+  impactParticles: ReturnType<typeof createImpactParticlePool>;
   resetCount: number;
   zombies: Record<ZombieId, ZombieRuntime>;
 }
@@ -51,6 +54,14 @@ function initialRuntime(): RuntimeState {
     reloadCooldownRemaining: 0, flashlightOn: true, currentRoomId: 'R01', isPointerLocked: false,
     zombies: mapZombies((id) => createZombieRuntime(id)),
     lastPointerUnlockTime: -Infinity, pointerLockNeedsClick: false, lastHitMarker: null, resetCount: 0,
+    ...createCombatFeedback(),
+    muzzlePosition: { x: 0, y: 0, z: 0 },
+    muzzleFlash: { active: false, atMs: 0, durationMs: 0, scale: 0, roll: 0 },
+    tracers: Array.from({ length: WEAPONS.wpn_shotgun.pellets }, () => ({
+      start: { x: 0, y: 0, z: 0 }, end: { x: 0, y: 0, z: 0 }, atMs: 0, durationMs: 0,
+    })),
+    bulletDecals: createBulletDecalPool(),
+    impactParticles: createImpactParticlePool(),
   };
 }
 

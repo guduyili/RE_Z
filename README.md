@@ -44,3 +44,4 @@ npm run assets:optimize
 - [x] Sprint 2：4×6 拖拽旋转合成背包、密码箱、文档阅读器、储物箱、音频与 E2E 回归
 - [x] Sprint 3：Mixamo 丧尸 AI、三部位骨骼受击、跪地绕行与动态门控寻路
 - [x] Sprint 4：模块化冷库 PBR 质感、手电 Cookie、Blender GLB 解析器（`uv1`）、后处理调色与分包部署基线
+- [x] v1.1 打击感升级：持枪双武器 3D 模型、枪口 Bloom 火光与曳光、32 发墙面法线弹孔池、血雾粒子、后坐力/受击红屏与键位引导

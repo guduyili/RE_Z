@@ -14,20 +14,20 @@ export interface PbrTextures {
   bumpMap: Texture;
 }
 
-function textureFromPixels(pixels: Uint8ClampedArray): Texture {
+export function textureFromPixels(pixels: Uint8ClampedArray, size = SIZE): Texture {
   const canvas = typeof document === 'undefined' ? null : document.createElement('canvas');
   if (canvas) {
-    canvas.width = SIZE;
-    canvas.height = SIZE;
+    canvas.width = size;
+    canvas.height = size;
     const context = canvas.getContext('2d');
     if (context) {
-      const image = context.createImageData(SIZE, SIZE);
+      const image = context.createImageData(size, size);
       image.data.set(pixels);
       context.putImageData(image, 0, 0);
       return new CanvasTexture(canvas);
     }
   }
-  return new DataTexture(new Uint8Array(pixels), SIZE, SIZE);
+  return new DataTexture(new Uint8Array(pixels), size, size);
 }
 
 function writePixel(target: Uint8ClampedArray, index: number, [r, g, b]: Rgb): void {
