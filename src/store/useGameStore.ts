@@ -5,9 +5,11 @@ import type { HealthStatus, WeaponId } from '../config/combat';
 import type { DocumentId } from '../config/documents';
 import { ITEMS } from '../config/items';
 import type { DoorId, RoomId } from '../config/level';
-import { resetRuntimeState, runtimeState } from '../engine/runtimeState';
-import { readGameSave } from '../schemas/game';
-import type { GameFlags, GameMode, GameSave, GameStats } from '../schemas/game';
+import type { ZombieId } from '../config/zombies';
+import { resetRuntimeState, restoreZombieRuntime, runtimeState } from '../engine/runtimeState';
+import { setZombieState } from '../engine/zombieCombat';
+import { initialZombieSnapshots, isZombieSnapshot, readGameSave } from '../schemas/game';
+import type { GameFlags, GameMode, GameSave, GameStats, ZombieSnapshot } from '../schemas/game';
 import { safeStorage } from './storage';
 
 export type { GameMode };
@@ -45,6 +47,8 @@ interface GameActions {
   equipWeapon: (weapon: WeaponId) => void;
   setCurrentRoom: (room: RoomId) => void;
   restorePower: () => void;
+  syncZombieSnapshot: (id: ZombieId, patch: Partial<ZombieSnapshot>) => void;
+  spawnPowerZombies: () => void;
   unlockDoor: (door: ShortcutId) => void;
   openSafe: () => void;
   openGunCabinet: () => boolean;
@@ -79,6 +83,7 @@ function initialState(): GameState {
       r06ShortcutUnlocked: false, r02LightExploded: false, r02WalkieTriggered: false,
       openedDrawers: [], readDocuments: [], collectedLootIds: [],
     },
+    zombies: initialZombieSnapshots(),
     activeDocumentId: null, toastMessage: null, toastId: 0,
     stats: { startedAtMs: null, elapsedSec: 0, savesCount: 0, shotsFired: 0, shotsHit: 0, damageTakenCount: 0 },
   };
@@ -103,11 +108,11 @@ function modeUpdate(state: GameState, mode: GameMode): Pick<GameState, 'mode' | 
 }
 
 function gameSave(state: GameStore): GameSave {
-  const { mode, hp, damageReductionUntilMs, equippedWeapon, flashlightOn, currentRoom, flags, stats } = state;
+  const { mode, hp, damageReductionUntilMs, equippedWeapon, flashlightOn, currentRoom, flags, stats, zombies } = state;
   const savedMode = mode === 'TITLE' || mode === 'GAMEOVER' || mode === 'CLEAR' ? mode : 'PAUSED';
   return {
     mode: savedMode, hp, damageReductionUntilMs, equippedWeapon, flashlightOn, currentRoom, flags,
-    stats: statsWithElapsed(stats),
+    stats: statsWithElapsed(stats), zombies,
   };
 }
 
@@ -189,10 +194,6 @@ function createProgressActions(set: SetGameState, get: GetGameState) {
     setCurrentRoom: (currentRoom) => {
       if (currentRoom !== get().currentRoom) set({ currentRoom });
     },
-    restorePower: () => {
-      const { flags } = get();
-      if (!flags.powerRestored) set({ flags: { ...flags, powerRestored: true, r02LightExploded: true } });
-    },
     unlockDoor: (door) => setFlag(door === 'DOOR_LATCH_R02' ? 'r02LatchUnlocked' : 'r06ShortcutUnlocked'),
     openSafe: () => setFlag('r03SafeOpened'),
     markWalkieTriggered: () => setFlag('r02WalkieTriggered'),
@@ -244,6 +245,42 @@ function createModalActions(set: SetGameState, get: GetGameState) {
   } satisfies Partial<GameActions>;
 }
 
+function powerZombieSnapshots(zombies: GameState['zombies']): GameState['zombies'] {
+  if (zombies.zombie_b.spawned) return zombies;
+  const snapshot = { ...zombies.zombie_b, spawned: true, awake: true };
+  const zombie = runtimeState.zombies.zombie_b;
+  Object.assign(zombie, snapshot);
+  setZombieState(zombie, 'CHASE');
+  return { ...zombies, zombie_b: snapshot };
+}
+
+function createZombieActions(set: SetGameState, get: GetGameState) {
+  return {
+    restorePower: () => {
+      const { flags, zombies } = get();
+      if (flags.powerRestored) return;
+      set({ flags: { ...flags, powerRestored: true, r02LightExploded: true }, zombies: powerZombieSnapshots(zombies) });
+    },
+    spawnPowerZombies: () => {
+      const { flags, zombies } = get();
+      if (flags.powerRestored && !zombies.zombie_b.spawned) set({ zombies: powerZombieSnapshots(zombies) });
+    },
+    syncZombieSnapshot: (id, patch) => {
+      const { zombies } = get();
+      const previous = zombies[id];
+      const snapshot = { ...previous, ...patch };
+      if (!isZombieSnapshot(id, snapshot)) {
+        throw new RangeError(`Rule[ZOMBIE_SNAPSHOT] ${id} 实际为 ${JSON.stringify(snapshot)}，请传入合法血量、刷出与唤醒状态`);
+      }
+      const zombie = runtimeState.zombies[id];
+      Object.assign(zombie, snapshot);
+      if (snapshot.hp === 0) setZombieState(zombie, 'DEAD');
+      if (snapshot.hp === previous.hp && snapshot.spawned === previous.spawned && snapshot.awake === previous.awake) return;
+      set({ zombies: { ...zombies, [id]: snapshot } });
+    },
+  } satisfies Pick<GameActions, 'restorePower' | 'spawnPowerZombies' | 'syncZombieSnapshot'>;
+}
+
 function createObjectiveActions(set: SetGameState, get: GetGameState) {
   return {
     markDrawerOpened: (drawerId) => {
@@ -285,6 +322,7 @@ export const useGameStore = create<GameStore>()(persist((set, get) => ({
   ...createModeActions(set, get),
   ...createPlayerActions(set, get),
   ...createProgressActions(set, get),
+  ...createZombieActions(set, get),
   ...createModalActions(set, get),
   ...createObjectiveActions(set, get),
 }), {
@@ -297,10 +335,11 @@ export const useGameStore = create<GameStore>()(persist((set, get) => ({
     playSegmentStartedAtMs = null;
     runtimeState.flashlightOn = saved.flashlightOn;
     runtimeState.currentRoomId = saved.currentRoom;
+    restoreZombieRuntime(saved.zombies);
     // Copy only schema fields, including against persisted keys with action names.
-    const { mode, hp, currentRoom, damageReductionUntilMs, equippedWeapon, flashlightOn, flags, stats } = saved;
+    const { mode, hp, currentRoom, damageReductionUntilMs, equippedWeapon, flashlightOn, flags, stats, zombies } = saved;
     return {
-      ...current, mode, hp, currentRoom, damageReductionUntilMs, equippedWeapon, flashlightOn, flags, stats,
+      ...current, mode, hp, currentRoom, damageReductionUntilMs, equippedWeapon, flashlightOn, flags, stats, zombies,
       previousMode: mode === 'PAUSED' ? 'PLAYING' : mode, healthStatus: getHealthStatus(hp),
     };
   },

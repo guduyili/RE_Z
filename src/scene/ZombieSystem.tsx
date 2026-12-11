@@ -1,0 +1,99 @@
+import { useFrame } from '@react-three/fiber';
+import { useRapier } from '@react-three/rapier';
+import { useEffect, useRef } from 'react';
+import { audioManager } from '../audio/AudioManager';
+import { mapZombies, ZOMBIE_IDS } from '../config/zombies';
+import { runtimeState } from '../engine/runtimeState';
+import type { Position } from '../engine/runtimeState';
+import { isPositionInSafeRoom, stepZombieAI } from '../engine/zombieAI';
+import type { ZombieRuntime } from '../engine/zombieCombat';
+import { useGameStore } from '../store/useGameStore';
+import { ZombieAgent } from './ZombieAgent';
+import { hasZombieLineOfSight } from './zombieActions';
+import { ZOMBIE_SHOT_SURFACES } from './zombieRig';
+
+type Navigation = Awaited<ReturnType<typeof import('../engine/navmesh').createZombieNavMesh>>;
+
+interface CachedPath {
+  points: Position[];
+  remaining: number;
+  damagePulse: number;
+}
+
+function updatePath(
+  cache: CachedPath, navigation: Navigation | null, zombie: ZombieRuntime, player: Position, delta: number,
+): Position[] {
+  cache.remaining -= delta;
+  if (cache.remaining > 0 && cache.damagePulse === zombie.damagePulse) return cache.points;
+  cache.damagePulse = zombie.damagePulse;
+  cache.remaining = 0.25;
+  cache.points = navigation?.computePath(zombie.position, player) ?? [];
+  const first = cache.points[0];
+  if (first && Math.hypot(first.x - zombie.position.x, first.z - zombie.position.z) < 0.08) cache.points.shift();
+  return cache.points;
+}
+
+function useNavigation() {
+  const navigation = useRef<Navigation>(null);
+  useEffect(() => {
+    let active = true;
+    let allocated: Navigation | undefined;
+    void import('../engine/navmesh').then(({ createZombieNavMesh }) => active ? createZombieNavMesh() : undefined)
+      .then((result) => {
+        if (!result) return;
+        if (!active) result.dispose();
+        else {
+          allocated = result;
+          navigation.current = result;
+        }
+      }).catch((error: unknown) => { if (active) console.error('丧尸寻路初始化失败', error); });
+    return () => {
+      active = false;
+      navigation.current = null;
+      allocated?.dispose();
+    };
+  }, []);
+  return navigation;
+}
+
+export function ZombieSystem() {
+  const navigation = useNavigation();
+  const physics = useRapier();
+  const caches = useRef(mapZombies<CachedPath>(() => ({ points: [], remaining: 0, damagePulse: -1 })));
+  const reset = useRef(-1);
+
+  useFrame((_, frameDelta) => {
+    const game = useGameStore.getState();
+    const doorsChanged = navigation.current?.syncDoors(game.flags);
+    if (doorsChanged || reset.current !== runtimeState.resetCount) {
+      reset.current = runtimeState.resetCount;
+      for (const cache of Object.values(caches.current)) cache.remaining = 0;
+    }
+    if (game.mode !== 'PLAYING') return;
+    const delta = Math.min(frameDelta, 0.1);
+    const { playerPosition, zombies } = runtimeState;
+    const inSafeRoom = isPositionInSafeRoom(playerPosition.x, playerPosition.z);
+    for (const id of ZOMBIE_IDS) {
+      const zombie = zombies[id];
+      if (!zombie.spawned || zombie.hp <= 0) continue;
+      const previous = zombie.state;
+      const distance = Math.hypot(zombie.position.x - playerPosition.x, zombie.position.z - playerPosition.z);
+      const hasLineOfSight = !inSafeRoom && distance <= 1.15 && hasZombieLineOfSight(physics, zombie.position, playerPosition);
+      const cache = caches.current[id];
+      if (previous !== 'CHASE' || inSafeRoom) cache.remaining = 0;
+      const path = previous === 'CHASE' && !inSafeRoom
+        ? updatePath(cache, navigation.current, zombie, playerPosition, delta) : [];
+      const damage = stepZombieAI(zombie, { delta, playerPosition, flags: game.flags, path, hasLineOfSight });
+      if (!game.zombies[id].awake && zombie.awake) game.syncZombieSnapshot(id, { awake: true });
+      if (previous !== 'CHASE' && zombie.state === 'CHASE' && (previous === 'IDLE' || previous === 'RISING')) {
+        audioManager.playZombieGroan(zombie.position);
+      }
+      if (damage <= 0) continue;
+      game.applyDamage(damage);
+      audioManager.playSfx('playerHurt');
+      if (useGameStore.getState().mode === 'GAMEOVER') break;
+    }
+  }, -2);
+
+  return <group name={ZOMBIE_SHOT_SURFACES}>{ZOMBIE_IDS.map((id) => <ZombieAgent key={id} id={id} />)}</group>;
+}

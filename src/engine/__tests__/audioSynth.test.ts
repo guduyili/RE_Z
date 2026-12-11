@@ -4,7 +4,7 @@ import { synthesizeAudio } from '../audioSynth';
 const cues = [
   'safeRoomPiano', 'coldAmbience', 'walkieStatic', 'pistolShot', 'shotgunBlast', 'reloadClick', 'dryFire',
   'shoveWhoosh', 'keypadBeep', 'keypadError', 'safeUnlock', 'powerRestoreShatter', 'pickupChime',
-  'craftMix', 'doorUnlock', 'saveChime',
+  'craftMix', 'doorUnlock', 'saveChime', 'zombieGroan', 'zombieHit', 'zombieKneel', 'zombieDeath', 'playerHurt',
 ] as const;
 
 it.each(cues)('generates a non-silent 16-bit mono PCM WAV for %s', (cue) => {

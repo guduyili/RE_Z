@@ -16,6 +16,7 @@ import { mountE2EBridge } from './e2eBridge';
 import { createCameraRig, updateShoulderCamera } from './playerCamera';
 import { usePlayerInput } from './usePlayerInput';
 import { createShotRay, fireWhiteboxShot } from './whiteboxShooting';
+import { performEmergencyShove } from './zombieActions';
 
 function updateCooldowns(delta: number): void {
   runtimeState.shoveCooldownRemaining = Math.max(0, runtimeState.shoveCooldownRemaining - delta);
@@ -127,6 +128,7 @@ export function PlayerController() {
   const silhouette = useRef<Group>(null);
   const marker = useRef<Mesh>(null);
   const canvas = useThree(({ gl }) => gl.domElement);
+  const getScene = useThree(({ get }) => get);
   const input = usePlayerInput(canvas);
   const [rig] = useState(createCameraRig);
   const [shotRay] = useState(createShotRay);
@@ -136,8 +138,14 @@ export function PlayerController() {
 
   useCharacterMovement(player, input);
   useEffect(() => {
-    if (import.meta.env.DEV && player.current) return mountE2EBridge(player.current);
-  }, []);
+    const body = player.current;
+    if (!import.meta.env.DEV || !body) return;
+    return mountE2EBridge(body, () => {
+      const state = getScene();
+      updateShoulderCamera(rig, state.camera, body, physics, 0.1);
+      return state;
+    }, () => performEmergencyShove(physics));
+  }, [getScene, physics, rig]);
 
   useFrame((state, delta) => {
     const body = player.current;
@@ -156,10 +164,8 @@ export function PlayerController() {
       updatePlayerPose(body, playing);
       if (playing) updateSpatialAudio();
       runtimeState.isAiming = active && input.aiming;
-      if (active) {
-        updateFocus(step, input.lookTravel / Math.max(delta, 0.001));
-        updateCooldowns(step);
-      }
+      if (active) updateFocus(step, input.lookTravel / Math.max(delta, 0.001));
+      if (playing) updateCooldowns(step);
       const drift = mode === 'TITLE' ? Math.sin(state.clock.elapsedTime * 0.24) * 0.11 : 0;
       const cameraDistance = updateShoulderCamera(rig, state.camera, body, physics, step, drift);
       hasCameraPose.current = true;
@@ -167,9 +173,11 @@ export function PlayerController() {
         silhouette.current.visible = cameraDistance > 0.52;
         silhouette.current.rotation.y = runtimeState.yaw;
       }
+      if (active && input.shoveQueued) performEmergencyShove(physics);
       if (active && input.shotQueued && (runtimeState.isAiming || ALLOW_HIP_FIRE)) fireWhiteboxShot(shotRay, state);
     }
     input.shotQueued = false;
+    input.shoveQueued = false;
     input.lookTravel = 0;
     if (marker.current) updateImpact(marker.current, state.camera.position.x, state.camera.position.y, state.camera.position.z);
   });

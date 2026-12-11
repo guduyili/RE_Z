@@ -5,7 +5,8 @@ import type { AudioCue } from '../engine/audioSynth';
 import type { Position } from '../engine/runtimeState';
 
 type AmbienceCue = 'coldAmbience' | 'safeRoomPiano';
-type SfxCue = Exclude<AudioCue, AmbienceCue | 'walkieStatic'>;
+type SpatialCue = 'walkieStatic' | 'zombieGroan';
+type SfxCue = Exclude<AudioCue, AmbienceCue | SpatialCue>;
 
 interface LoopTrack {
   howl: Howl;
@@ -18,7 +19,7 @@ class AudioManager {
   private activeLoop: AmbienceCue | null = null;
   private readonly sounds = new Map<AudioCue, Howl>();
   private readonly loops = new Map<AmbienceCue, LoopTrack>();
-  private walkieUntilMs = 0;
+  private spatialUntilMs = 0;
   private lastListenerUpdateMs = -Infinity;
 
   unlock(room: RoomId = 'R01'): void {
@@ -47,20 +48,28 @@ class AudioManager {
   updateListener(pos: Position, yaw: number): void {
     if (!this.started || !Howler.usingWebAudio) return;
     const now = performance.now();
-    if (now >= this.walkieUntilMs || now - this.lastListenerUpdateMs < 100) return;
+    if (now >= this.spatialUntilMs || now - this.lastListenerUpdateMs < 100) return;
     this.lastListenerUpdateMs = now;
     Howler.pos(pos.x, pos.y, pos.z);
     Howler.orientation(-Math.sin(yaw), 0, -Math.cos(yaw), 0, 1, 0);
   }
 
   playWalkieStatic(position: Vec3): void {
-    const howl = this.sound('walkieStatic');
+    this.playSpatialCue('walkieStatic', position, 4_000);
+  }
+
+  playZombieGroan({ x, y, z }: Position): void {
+    this.playSpatialCue('zombieGroan', [x, y + 1.5, z], 900);
+  }
+
+  private playSpatialCue(cue: SpatialCue, position: Vec3, durationMs: number): void {
+    const howl = this.sound(cue);
     if (!howl) return;
     const id = howl.play();
     howl.pannerAttr({ refDistance: 1.7, rolloffFactor: 0.85 }, id);
     howl.pos(...position, id);
     this.lastListenerUpdateMs = -Infinity;
-    this.walkieUntilMs = performance.now() + 4_000;
+    this.spatialUntilMs = Math.max(this.spatialUntilMs, performance.now() + durationMs);
   }
 
   playSfx(name: SfxCue): void {

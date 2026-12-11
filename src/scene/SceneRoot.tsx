@@ -8,6 +8,7 @@ import { LightingRig } from './LightingRig';
 import { PlayerController } from './PlayerController';
 import { requestGamePointerLock, usePointerLockLifecycle } from './pointerLock';
 import { WhiteboxLevel } from './WhiteboxLevel';
+import { ZombieSystem } from './ZombieSystem';
 
 function DeveloperControls() {
   useControls('白盒调试', {
@@ -30,6 +31,7 @@ function GameWorld() {
     <Physics paused={!isPlaying} colliders={false} timeStep={1 / 60}>
       <PlayerController />
       <WhiteboxLevel />
+      <ZombieSystem />
       <LightingRig />
     </Physics>
   );

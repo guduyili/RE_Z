@@ -56,6 +56,14 @@ const sounds = {
   pistolShot: [0.24, (t, n) => impact(t, n, 29, 125)],
   shotgunBlast: [0.48, (t, n) => impact(t, n, 14, 67) + impact(t - 0.044, n, 29, 96) * 0.25],
   reloadClick: [0.36, (t, n) => impact(t, n, 69, 370) * 0.36 + impact(t - 0.135, n, 41, 153) * 0.57],
+  zombieGroan: [0.83, (t, n) => {
+    const breath = Math.sin(Math.PI * t / 0.83);
+    return breath * (tone(77 - 22 * t, t) * 0.38 + tone(114, t) * 0.18 + n * 0.17);
+  }],
+  zombieHit: [0.28, (t, n) => impact(t, n, 22, 106) * 0.73],
+  zombieKneel: [0.42, (t, n) => impact(t, n, 25, 69) * 0.7 + impact(t - 0.14, n, 28, 88) * 0.35],
+  zombieDeath: [0.72, (t, n) => impact(t, n, 9, 53) * 0.62 + impact(t - 0.32, n, 15, 74) * 0.43],
+  playerHurt: [0.39, (t, n) => impact(t, n, 18, 95) * 0.66 + tone(146, t) * burst(t, 10) * 0.22],
   dryFire: [0.14, (t, n) => impact(t, n, 82, 400) * 0.39],
   shoveWhoosh: [0.34, (t, n) => (n * 0.3 + tone(77, t) * 0.26) * Math.sin(Math.PI * t / 0.34) ** 4],
   keypadBeep: [0.12, chimes([820], 0, 32)],

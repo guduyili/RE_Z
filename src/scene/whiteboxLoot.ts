@@ -58,10 +58,21 @@ export function takePropLoot(prop: Prop): void {
   takeLoot(prop.lootSource ?? prop.id, prop.loot ?? []);
 }
 
-function evaluateDrawerLoot(): LootDrop {
+export function getRemainingThreat() {
+  let remainingEnemiesTotalHp = 0;
+  let remainingEnemiesCount = 0;
+  for (const { hp } of Object.values(useGameStore.getState().zombies)) {
+    if (hp <= 0) continue;
+    remainingEnemiesTotalHp += hp;
+    remainingEnemiesCount++;
+  }
+  return { remainingEnemiesTotalHp, remainingEnemiesCount };
+}
+
+export function evaluateCurrentDifficulty() {
   const input = {
     totalPistolAmmo: 0, totalShotgunShells: 0, herbHealEquivalent: 0,
-    currentHp: useGameStore.getState().hp, remainingEnemiesTotalHp: 640, remainingEnemiesCount: 5,
+    currentHp: useGameStore.getState().hp, ...getRemainingThreat(),
   };
   for (const item of useInventoryStore.getState().items) {
     if (item.itemId === 'ammo_9mm' || item.itemId === 'wpn_pistol') {
@@ -73,7 +84,11 @@ function evaluateDrawerLoot(): LootDrop {
     const definition: ItemDefinition = ITEMS[item.itemId];
     if (definition.category === 'consumable') input.herbHealEquivalent += (definition.heal ?? 0) * item.quantity;
   }
-  return evaluateDynamicDifficulty(input).overrideLoot ?? { itemId: 'ammo_9mm', quantity: 2 };
+  return evaluateDynamicDifficulty(input);
+}
+
+function evaluateDrawerLoot(): LootDrop {
+  return evaluateCurrentDifficulty().overrideLoot ?? { itemId: 'ammo_9mm', quantity: 2 };
 }
 
 export function returnedDrawerLoot(drawerId: string): LootDrop | undefined {

@@ -1,8 +1,7 @@
 import { useEffect, useState } from 'react';
-import { audioManager } from '../audio/AudioManager';
 import type { RootState } from '@react-three/fiber';
 import type { WeaponId } from '../config/combat';
-import { ALLOW_HIP_FIRE, EMERGENCY_SHOVE, WEAPONS } from '../config/combat';
+import { ALLOW_HIP_FIRE, WEAPONS } from '../config/combat';
 import { runtimeState } from '../engine/runtimeState';
 import { useGameStore } from '../store/useGameStore';
 import { useInventoryStore } from '../store/useInventoryStore';
@@ -17,6 +16,7 @@ interface PlayerInput {
   aiming: boolean;
   lookTravel: number;
   shotQueued: boolean;
+  shoveQueued: boolean;
 }
 
 function canControl(): boolean {
@@ -42,16 +42,13 @@ function beginReload(): void {
   }
 }
 
-function handleGameplayKey(code: string): void {
+function handleGameplayKey(code: string, input: PlayerInput): void {
   switch (code) {
     case 'KeyF': useGameStore.getState().toggleFlashlight(); break;
     case 'KeyR': beginReload(); break;
     case 'KeyV':
     case 'Space':
-      if (runtimeState.shoveCooldownRemaining === 0) {
-        runtimeState.shoveCooldownRemaining = EMERGENCY_SHOVE.cooldownSec;
-        audioManager.playSfx('shoveWhoosh');
-      }
+      input.shoveQueued = true;
       break;
     case 'Digit1': equip('wpn_pistol'); break;
     case 'Digit2': equip('wpn_shotgun'); break;
@@ -89,12 +86,13 @@ function handleInteractionKey(event: KeyboardEvent): boolean {
 }
 
 export function usePlayerInput(canvas: RootState['gl']['domElement']): PlayerInput {
-  const [input] = useState<PlayerInput>(() => ({ keys: new Set(), aiming: false, lookTravel: 0, shotQueued: false }));
+  const [input] = useState<PlayerInput>(() => ({ keys: new Set(), aiming: false, lookTravel: 0, shotQueued: false, shoveQueued: false }));
   useEffect(() => {
     const clear = () => {
       input.keys.clear();
       input.aiming = false;
       input.shotQueued = false;
+      input.shoveQueued = false;
       input.lookTravel = 0;
     };
     const keydown = (event: KeyboardEvent) => {
@@ -102,7 +100,7 @@ export function usePlayerInput(canvas: RootState['gl']['domElement']): PlayerInp
       if (event.defaultPrevented || handleModeKey(event) || handleInteractionKey(event) || !canControl()) return;
       if (event.code === 'Space') event.preventDefault();
       if (MOVE_KEYS.has(event.code)) input.keys.add(event.code);
-      else if (!event.repeat) handleGameplayKey(event.code);
+      else if (!event.repeat) handleGameplayKey(event.code, input);
     };
     const keyup = (event: KeyboardEvent) => input.keys.delete(event.code);
     const mousemove = (event: MouseEvent) => {
