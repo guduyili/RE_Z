@@ -2,15 +2,22 @@ import { Canvas } from '@react-three/fiber';
 import { Physics } from '@react-three/rapier';
 import { button, Leva, useControls } from 'leva';
 import { Suspense } from 'react';
+import { ACESFilmicToneMapping } from 'three';
+import { optionalLevelAsset } from '../schemas/blenderLevel';
 import { useGameStore } from '../store/useGameStore';
+import { useGraphicsStore } from '../store/useGraphicsStore';
 import { devTuning, togglePowerPreview } from './devTuning';
+import { LevelLoader } from './LevelLoader';
+import type { LevelLoaderProps } from './LevelLoader';
 import { LightingRig } from './LightingRig';
 import { PlayerController } from './PlayerController';
 import { requestGamePointerLock, usePointerLockLifecycle } from './pointerLock';
-import { WhiteboxLevel } from './WhiteboxLevel';
+import { PostFX } from './PostFX';
 import { ZombieSystem } from './ZombieSystem';
 
 function DeveloperControls() {
+  const postFxEnabled = useGraphicsStore((state) => state.postFxEnabled);
+  const togglePostFx = useGraphicsStore((state) => state.togglePostFx);
   useControls('白盒调试', {
     '移速倍率': {
       value: 1, min: 0.5, max: 2, step: 0.05,
@@ -21,30 +28,40 @@ function DeveloperControls() {
       onChange: (value: number) => { devTuning.flashlightAngle = value; },
     },
     '切换供电': button(togglePowerPreview),
-  });
+    [`画面后处理：${postFxEnabled ? '开启' : '关闭'}`]: button(togglePostFx),
+  }, [postFxEnabled, togglePostFx]);
   return <div className="game-dev"><Leva collapsed titleBar={{ title: '白盒调试' }} /></div>;
 }
 
-function GameWorld() {
+type SceneLevelOptions = Omit<LevelLoaderProps, 'children'>;
+const rendererOptions = { antialias: true, powerPreference: 'high-performance', toneMapping: ACESFilmicToneMapping } as const;
+
+function GameWorld(levelOptions: SceneLevelOptions) {
   const isPlaying = useGameStore((state) => state.mode === 'PLAYING');
   return (
     <Physics paused={!isPlaying} colliders={false} timeStep={1 / 60}>
       <PlayerController />
-      <WhiteboxLevel />
-      <ZombieSystem />
+      <LevelLoader {...levelOptions}>{(level) => <ZombieSystem level={level} />}</LevelLoader>
       <LightingRig />
     </Physics>
   );
 }
 
-export function SceneRoot() {
+export function SceneRoot({
+  glbUrl = optionalLevelAsset(import.meta.env.VITE_LEVEL_GLB_URL),
+  lightMapUrl = optionalLevelAsset(import.meta.env.VITE_LEVEL_LIGHTMAP_URL),
+  ktx2TranscoderPath = optionalLevelAsset(import.meta.env.VITE_LEVEL_KTX2_TRANSCODER_PATH),
+}: SceneLevelOptions) {
   usePointerLockLifecycle();
   return (
     <>
       <div id="game-viewport" className="game-viewport" onClick={() => { void requestGamePointerLock(); }}>
-        <Canvas shadows dpr={[1, 1.5]} gl={{ antialias: true, powerPreference: 'high-performance' }}
+        <Canvas shadows dpr={[1, 1.5]} gl={rendererOptions}
           camera={{ fov: 61, near: 0.055, far: 55 }}>
-          <Suspense fallback={null}><GameWorld /></Suspense>
+          <Suspense fallback={null}>
+            <GameWorld glbUrl={glbUrl} lightMapUrl={lightMapUrl} ktx2TranscoderPath={ktx2TranscoderPath} />
+            <PostFX />
+          </Suspense>
         </Canvas>
       </div>
       {import.meta.env.DEV && <DeveloperControls />}

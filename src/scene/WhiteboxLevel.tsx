@@ -1,13 +1,19 @@
 import { useFrame } from '@react-three/fiber';
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { CanvasTexture, SRGBColorSpace } from 'three';
-import type { MeshBasicMaterial, MeshStandardMaterial } from 'three';
-import { RigidBody } from '@react-three/rapier';
+import type { Mesh, MeshBasicMaterial, MeshStandardMaterial } from 'three';
+import { CuboidCollider, RigidBody } from '@react-three/rapier';
 import { DOORS, getDoorPanel, LEVEL_BOXES, PROPS, SAFE_CONTENTS_R03, SAMPLE_CLUES, SHOT_SURFACES_NAME, TARGETS, WALKIE_R02 } from '../config/level';
 import type { HitZone } from '../config/combat';
 import type { Vec3 } from '../config/level';
 import { useGameStore } from '../store/useGameStore';
 import { useInventoryStore } from '../store/useInventoryStore';
+import { IndustrialLevelDetails } from './IndustrialLevelDetails';
+import { createArchitectureBatches, createIndustrialDetailBatches, industrialBoxGeometry } from './industrialGeometry';
+import type { IndustrialFinish } from './industrialGeometry';
+import { createDragStainTexture, createProceduralMaterials } from './proceduralMaterials';
+import type { PbrTextures } from './proceduralMaterials';
+import type { ParsedBlenderLevel } from './levelParser';
 import { propHasLoot } from './whiteboxLoot';
 import { isDoorOpen } from './whiteboxInteractions';
 
@@ -18,13 +24,16 @@ interface BoxProps {
   color: string;
   castShadow?: boolean;
   emissiveIntensity?: number;
+  surface?: PbrTextures;
 }
 
-function Box({ name, position, size, color, castShadow = true, emissiveIntensity = 0 }: BoxProps) {
+function Box({ name, position, size, color, castShadow = true, emissiveIntensity = 0, surface }: BoxProps) {
   return (
     <mesh name={name} position={position} castShadow={castShadow} receiveShadow>
       <boxGeometry args={size} />
-      <meshStandardMaterial color={color} roughness={0.88} emissive={color} emissiveIntensity={emissiveIntensity} />
+      <meshStandardMaterial color={color} roughness={surface ? 1 : 0.88} metalness={surface ? 0.48 : 0}
+        map={surface?.baseColor} roughnessMap={surface?.roughnessMap} bumpMap={surface?.bumpMap}
+        bumpScale={0.012} emissive={color} emissiveIntensity={emissiveIntensity} />
     </mesh>
   );
 }
@@ -35,13 +44,42 @@ const targetZones: readonly { hitZone: HitZone; position: Vec3; size: Vec3; colo
   { hitZone: 'head', position: [0, 1.55, 0], size: [0.33, 0.36, 0.31], color: '#e2c194' },
 ];
 
-function WhiteboxDoors() {
+function DoorPanel({ name, size, color, steel }: { name: string; size: Vec3; color: string; steel: PbrTextures }) {
+  const mesh = useRef<Mesh>(null);
+  const [width, height, depth] = size;
+  useEffect(() => {
+    const door = mesh.current;
+    if (!door) return;
+    const adjusted = industrialBoxGeometry([width, height, depth], [0, height / 2, 0], 'steel', color);
+    const previous = door.geometry;
+    door.geometry = adjusted;
+    return () => {
+      door.geometry = previous;
+      adjusted.dispose();
+    };
+  }, [width, height, depth, color]);
+  return (
+    <mesh name={name} ref={mesh} castShadow receiveShadow>
+      <IndustrialMaterial finish="steel" textures={steel} />
+    </mesh>
+  );
+}
+
+export function LevelDoors({ steel, anchors }: { steel?: PbrTextures; anchors?: ParsedBlenderLevel['doors'] }) {
   const flags = useGameStore((state) => state.flags);
   return DOORS.map((door) => {
-    if (isDoorOpen(door.id, flags)) return null;
+    const anchor = anchors?.[door.id];
+    if (isDoorOpen(door.id, flags) || (anchors && !anchor)) return null;
+    const panel = getDoorPanel(door);
+    const [x, y, z] = anchor?.position ?? door.position;
+    const yaw = anchor?.yaw ?? (door.axis === 'z' ? Math.PI / 2 : 0);
+    const size: Vec3 = [door.width, door.height, Math.min(panel.size[0], panel.size[2])];
     return (
-      <RigidBody key={door.id} type="fixed" colliders="cuboid" name={door.id}>
-        <Box name={door.label} {...getDoorPanel(door)} />
+      <RigidBody key={door.id} type="fixed" colliders={false} name={door.id}
+        position={[x, y + door.height / 2, z]} rotation={[0, yaw, 0]}>
+        <CuboidCollider args={halfExtents(size)} />
+        {steel ? <DoorPanel name={door.label} size={size} color={panel.color} steel={steel} />
+          : <Box name={door.label} position={[0, 0, 0]} size={size} color={panel.color} />}
       </RigidBody>
     );
   });
@@ -63,7 +101,7 @@ function WalkieMarker() {
   );
 }
 
-function SampleSign({ text, position }: { text: string; position: Vec3 }) {
+function SampleSign({ text, position, notice = false }: { text: string; position: Vec3; notice?: boolean }) {
   const material = useRef<MeshBasicMaterial>(null);
   useEffect(() => {
     const surface = material.current;
@@ -72,15 +110,15 @@ function SampleSign({ text, position }: { text: string; position: Vec3 }) {
     canvas.height = 80;
     const context = canvas.getContext('2d');
     if (!context || !surface) return;
-    context.fillStyle = '#242c2b';
+    context.fillStyle = notice ? '#a79b82' : '#242c2b';
     context.fillRect(0, 0, canvas.width, canvas.height);
-    context.strokeStyle = '#9e9e86';
+    context.strokeStyle = notice ? '#6f2923' : '#9e9e86';
     context.lineWidth = 3;
     context.strokeRect(4, 4, 248, 72);
-    context.font = 'bold 40px system-ui';
+    context.font = notice ? 'bold 27px system-ui' : 'bold 40px system-ui';
     context.textBaseline = 'middle';
     context.textAlign = 'center';
-    context.fillStyle = '#e6d6a7';
+    context.fillStyle = notice ? '#522820' : '#e6d6a7';
     context.fillText(text, 128, 42);
     const texture = new CanvasTexture(canvas);
     texture.colorSpace = SRGBColorSpace;
@@ -90,7 +128,7 @@ function SampleSign({ text, position }: { text: string; position: Vec3 }) {
       surface.map = null;
       texture.dispose();
     };
-  }, [text]);
+  }, [text, notice]);
   return (
     <mesh name={text} position={position}>
       <planeGeometry args={[1.26, 0.39]} />
@@ -99,7 +137,7 @@ function SampleSign({ text, position }: { text: string; position: Vec3 }) {
   );
 }
 
-function WhiteboxMarkers() {
+function WhiteboxMarkers({ frost }: { frost?: PbrTextures }) {
   const collected = useGameStore((state) => state.flags.collectedLootIds);
   const safeOpened = useGameStore((state) => state.flags.r03SafeOpened);
   const returned = useInventoryStore((state) => state.returnedLoot);
@@ -110,36 +148,95 @@ function WhiteboxMarkers() {
   return (
     <>
       {visible.map((prop) => (
-        <Box key={prop.id} name={prop.id} {...prop} emissiveIntensity={prop.documentId || prop.loot ? 0.16 : 0} />
+        <Box key={prop.id} name={prop.id} {...prop} emissiveIntensity={prop.documentId || prop.loot ? 0.16 : 0}
+          surface={prop.id === 'PROP_FUSEBOX_R05' ? frost : undefined} />
       ))}
       <WalkieMarker />
+      <SampleSign text="封锁令 · 未发出" position={[5.7, 1.74, -10.91]} notice />
       {Object.values(SAMPLE_CLUES).map(({ text, position }) => <SampleSign key={text} text={text} position={position} />)}
     </>
   );
 }
 
-export function WhiteboxLevel() {
+function halfExtents([x, y, z]: Vec3): Vec3 {
+  return [x / 2, y / 2, z / 2];
+}
+
+function IndustrialMaterial({ finish, textures }: { finish: IndustrialFinish; textures: PbrTextures }) {
+  const metal = finish === 'steel' || finish === 'frost';
   return (
-    <group name={SHOT_SURFACES_NAME}>
-      <RigidBody type="fixed" colliders="cuboid" name="B2 结构">
-        {LEVEL_BOXES.map((box) => (
-          <Box key={box.id} name={box.id} position={box.position}
-            size={box.size} color={box.color} castShadow={box.kind !== 'floor'} />
-        ))}
-        {PROPS.filter(({ solid }) => solid).map((prop) => <Box key={prop.id} name={prop.id} {...prop} />)}
-      </RigidBody>
-      <WhiteboxDoors />
-      <WhiteboxMarkers />
-      {TARGETS.map(({ room, position }) => (
-        <group key={room} name={`白盒标靶 ${room}`} position={position}>
-          {targetZones.map(({ hitZone, position, size, color }) => (
-            <mesh key={hitZone} position={position} castShadow receiveShadow userData={{ isShootableTarget: true, hitZone }}>
-              <boxGeometry args={size} />
-              <meshStandardMaterial color={color} emissive="#513415" emissiveIntensity={0.22} roughness={0.8} />
-            </mesh>
-          ))}
-        </group>
+    <meshStandardMaterial vertexColors map={textures.baseColor} roughnessMap={textures.roughnessMap}
+      bumpMap={textures.bumpMap} roughness={1} bumpScale={metal ? 0.012 : 0.028}
+      metalness={finish === 'steel' ? 0.62 : finish === 'frost' ? 0.42 : 0.02} />
+  );
+}
+
+function createWhiteboxLook() {
+  const materials = createProceduralMaterials();
+  const architecture = createArchitectureBatches();
+  const details = createIndustrialDetailBatches();
+  const stain = createDragStainTexture();
+  return {
+    materials, architecture, details, stain,
+    dispose() {
+      for (const { geometry } of [...architecture, ...details]) geometry.dispose();
+      materials.dispose();
+      stain.dispose();
+    },
+  };
+}
+
+function useWhiteboxLook() {
+  const [look, setLook] = useState<ReturnType<typeof createWhiteboxLook>>();
+  useEffect(() => {
+    const assets = createWhiteboxLook();
+    setLook(assets);
+    return () => assets.dispose();
+  }, []);
+  return look;
+}
+
+function TargetMarkers() {
+  return TARGETS.map(({ room, position }) => (
+    <group key={room} name={`白盒标靶 ${room}`} position={position}>
+      {targetZones.map(({ hitZone, position, size, color }) => (
+        <mesh key={hitZone} position={position} castShadow receiveShadow userData={{ isShootableTarget: true, hitZone }}>
+          <boxGeometry args={size} />
+          <meshStandardMaterial color={color} emissive="#513415" emissiveIntensity={0.22} roughness={0.8} />
+        </mesh>
       ))}
     </group>
+  ));
+}
+
+const solidProps = PROPS.filter(({ solid }) => solid);
+
+export function WhiteboxLevel() {
+  const look = useWhiteboxLook();
+  return (
+    <>
+      <group name={SHOT_SURFACES_NAME}>
+        <RigidBody type="fixed" colliders={false} name="B2 结构">
+          {[...LEVEL_BOXES, ...solidProps].map(({ id, position, size }) => (
+            <CuboidCollider key={id} position={position} args={halfExtents(size)} />
+          ))}
+        </RigidBody>
+        {look?.architecture.map(({ finish, geometry, castShadow }) => (
+          <mesh key={finish} geometry={geometry} receiveShadow castShadow={castShadow}>
+            <IndustrialMaterial finish={finish} textures={look.materials[finish]} />
+          </mesh>
+        ))}
+        {solidProps.map((prop) => <Box key={prop.id} name={prop.id} {...prop} />)}
+        <LevelDoors steel={look?.materials.steel} />
+        <WhiteboxMarkers frost={look?.materials.frost} />
+        <TargetMarkers />
+      </group>
+      {look?.details.map(({ finish, geometry }) => (
+        <mesh key={finish} geometry={geometry} receiveShadow>
+          <IndustrialMaterial finish={finish} textures={look.materials[finish]} />
+        </mesh>
+      ))}
+      {look && <IndustrialLevelDetails stain={look.stain} />}
+    </>
   );
 }

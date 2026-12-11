@@ -26,8 +26,14 @@ npx tsc --noEmit
 # 运行单元测试（Vitest）
 npm test
 
+# 运行真实 Chromium 端到端回归（Playwright）
+npm run test:e2e
+
 # 生产构建
 npm run build
+
+# 压缩 Blender 导出的 GLB 资产（assets-raw/*.glb -> public/assets/*.glb）
+npm run assets:optimize
 ```
 
 ## 里程碑进度
@@ -36,4 +42,4 @@ npm run build
 - [x] Sprint 1：纯逻辑配置/算法/单测 + 白盒 R01–R06 越肩 3C 与动态手电/准星
 - [x] Sprint 2：4×6 拖拽旋转合成背包、密码箱、文档阅读器、储物箱、音频与 E2E 回归
 - [x] Sprint 3：Mixamo 丧尸 AI、三部位骨骼受击、跪地绕行与动态门控寻路
-- [ ] Sprint 4：Blender 模块化美术替换、后处理调色、`gltf-transform` 压缩与部署
+- [x] Sprint 4：模块化冷库 PBR 质感、手电 Cookie、Blender GLB 解析器（`uv1`）、后处理调色与分包部署基线

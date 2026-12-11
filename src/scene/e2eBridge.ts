@@ -1,5 +1,6 @@
+import type { RootState } from '@react-three/fiber';
 import type { RapierRigidBody } from '@react-three/rapier';
-import { Mesh, Vector3 } from 'three';
+import { ACESFilmicToneMapping, Light, Mesh, NoToneMapping, PointLight, SpotLight, Vector3 } from 'three';
 import type { HitZone } from '../config/combat';
 import { findRoomAt, PLAYER_SPAWN } from '../config/level';
 import { mapZombies } from '../config/zombies';
@@ -30,11 +31,31 @@ function getZombies() {
   });
 }
 
+type RenderScene = ShotScene & Pick<RootState, 'gl'>;
+
+function inspectLighting({ scene, gl }: RenderScene) {
+  let pointLights = 0;
+  let shadowLights = 0;
+  let flashlightCookie = false;
+  scene.traverse((object) => {
+    if (object instanceof PointLight && object.visible) pointLights++;
+    if (object instanceof Light && object.castShadow) shadowLights++;
+    if (object instanceof SpotLight && object.castShadow) flashlightCookie = object.map !== null && object.map !== undefined;
+  });
+  const r05 = scene.getObjectByName('LIGHT_R05')?.children.find((node) => node instanceof PointLight);
+  const r02 = scene.getObjectByName('LIGHT_R02')?.children.find((node) => node instanceof PointLight);
+  return {
+    nativeToneMapping: gl.toneMapping === NoToneMapping ? 'disabled' : gl.toneMapping === ACESFilmicToneMapping ? 'aces' : 'other',
+    pointLights, shadowLights, flashlightCookie, r05Intensity: r05?.intensity, r02Intensity: r02?.intensity,
+  };
+}
+
 interface E2EBridge {
   teleport(x: number, z: number, yaw?: number): void;
   interact(): void;
   getSnapshot: typeof getSnapshot;
   getZombies: typeof getZombies;
+  getLighting(): ReturnType<typeof inspectLighting>;
   aimAndShootZombie(id: ZombieId, hitZone: HitZone, focused?: boolean): void;
   shove(): ZombieId[];
 }
@@ -62,7 +83,7 @@ function centerOnHitZone({ scene, camera }: ShotScene, id: ZombieId, hitZone: Hi
 
 export function mountE2EBridge(
   body: RapierRigidBody,
-  getShotScene: () => ShotScene,
+  getShotScene: (updateCamera?: boolean) => RenderScene,
   shove: E2EBridge['shove'],
 ): (() => void) | undefined {
   if (!import.meta.env.DEV) return;
@@ -83,6 +104,7 @@ export function mountE2EBridge(
     interact() { getWhiteboxInteraction()?.perform?.(); },
     getSnapshot,
     getZombies,
+    getLighting: () => inspectLighting(getShotScene(false)),
     aimAndShootZombie(id, hitZone, focused = false) {
       const { spawned, hp } = runtimeState.zombies[id];
       if (!spawned || hp <= 0 || useGameStore.getState().mode !== 'PLAYING') return;

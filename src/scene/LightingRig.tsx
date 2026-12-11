@@ -1,17 +1,24 @@
 import { useFrame, useThree } from '@react-three/fiber';
 import { useEffect, useRef, useState } from 'react';
 import { AdditiveBlending, MathUtils, Object3D, Vector3 } from 'three';
-import type { Mesh, SpotLight } from 'three';
+import type { Mesh, SpotLight, Texture } from 'three';
 import { EMERGENCY_LIGHTS } from '../config/level';
 import { runtimeState } from '../engine/runtimeState';
 import { useGameStore } from '../store/useGameStore';
 import { devTuning } from './devTuning';
+import { createFlashlightCookieTexture } from './proceduralMaterials';
 
 const BEAM_LENGTH = 5;
 
 function Flashlight() {
   const light = useRef<SpotLight>(null);
   const beam = useRef<Mesh>(null);
+  const [cookie, setCookie] = useState<Texture>();
+  useEffect(() => {
+    const texture = createFlashlightCookieTexture();
+    setCookie(texture);
+    return () => texture.dispose();
+  }, []);
   const [vectors] = useState(() => ({
     target: new Object3D(), nose: new Vector3(), direction: new Vector3(), up: new Vector3(0, 1, 0),
   }));
@@ -42,7 +49,7 @@ function Flashlight() {
   return (
     <>
       <primitive object={vectors.target} />
-      <spotLight ref={light} castShadow target={vectors.target} intensity={0} angle={0.45} penumbra={0.65}
+      <spotLight ref={light} castShadow={true} map={cookie} target={vectors.target} intensity={0} angle={0.45} penumbra={0.65}
         decay={2} distance={17} shadow-mapSize={[1024, 1024]} shadow-bias={-0.00015} shadow-normalBias={0.025} />
       <mesh ref={beam} visible={false} renderOrder={1}>
         <coneGeometry args={[1, BEAM_LENGTH, 32, 1, true]} />

@@ -1,4 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { BoxGeometry, InterleavedBuffer, InterleavedBufferAttribute, Mesh, MeshBasicMaterial } from 'three';
 import { createZombieNavMesh } from '../navmesh';
 import { stepZombieAI } from '../zombieAI';
 import { createZombieRuntime } from '../zombieCombat';
@@ -69,4 +70,26 @@ describe('Recast 动态门控', () => {
     expect(() => navigation.dispose()).not.toThrow();
     expect(() => navigation.dispose()).not.toThrow();
   });
+});
+
+it('导入关卡的寻路仅使用提供的世界空间地板', async () => {
+  const geometry = new BoxGeometry(4, 0.16, 4);
+  const positions = geometry.getAttribute('position');
+  const interleaved = new Float32Array(positions.count * 4);
+  for (let i = 0; i < positions.count; i++) {
+    interleaved.set([positions.getX(i), positions.getY(i), positions.getZ(i), 42], i * 4);
+  }
+  geometry.setAttribute('position', new InterleavedBufferAttribute(new InterleavedBuffer(interleaved, 4), 3, 0));
+  const floor = new Mesh(geometry, new MeshBasicMaterial());
+  floor.position.set(1, -0.08, 0);
+  floor.updateMatrixWorld();
+  const imported = await createZombieNavMesh({ walkableMeshes: [floor], doors: [] });
+  try {
+    expect(imported.computePath({ x: 0, y: 0, z: 0 }, { x: 2, y: 0, z: 0 }).length).toBeGreaterThan(1);
+    expect(imported.computePath({ x: 0, y: 0, z: 0 }, r05)).toEqual([]);
+  } finally {
+    imported.dispose();
+    floor.geometry.dispose();
+    floor.material.dispose();
+  }
 });

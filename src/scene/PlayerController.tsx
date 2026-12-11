@@ -140,9 +140,9 @@ export function PlayerController() {
   useEffect(() => {
     const body = player.current;
     if (!import.meta.env.DEV || !body) return;
-    return mountE2EBridge(body, () => {
+    return mountE2EBridge(body, (updateCamera = true) => {
       const state = getScene();
-      updateShoulderCamera(rig, state.camera, body, physics, 0.1);
+      if (updateCamera) updateShoulderCamera(rig, state.camera, body, physics, 0.1);
       return state;
     }, () => performEmergencyShove(physics));
   }, [getScene, physics, rig]);

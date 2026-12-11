@@ -2,17 +2,34 @@ import { useFrame } from '@react-three/fiber';
 import { useRapier } from '@react-three/rapier';
 import { useEffect, useRef } from 'react';
 import { audioManager } from '../audio/AudioManager';
+import { DOORS, WALL_THICKNESS } from '../config/level';
 import { mapZombies, ZOMBIE_IDS } from '../config/zombies';
 import { runtimeState } from '../engine/runtimeState';
 import type { Position } from '../engine/runtimeState';
 import { isPositionInSafeRoom, stepZombieAI } from '../engine/zombieAI';
 import type { ZombieRuntime } from '../engine/zombieCombat';
 import { useGameStore } from '../store/useGameStore';
+import type { ParsedBlenderLevel } from './levelParser';
 import { ZombieAgent } from './ZombieAgent';
 import { hasZombieLineOfSight } from './zombieActions';
 import { ZOMBIE_SHOT_SURFACES } from './zombieRig';
 
-type Navigation = Awaited<ReturnType<typeof import('../engine/navmesh').createZombieNavMesh>>;
+type NavigationFactory = typeof import('../engine/navmesh').createZombieNavMesh;
+type Navigation = Awaited<ReturnType<NavigationFactory>>;
+type NavigationSource = NonNullable<Parameters<NavigationFactory>[0]>;
+
+function importedNavigation(level: ParsedBlenderLevel): NavigationSource {
+  const doors = DOORS.flatMap((door): NavigationSource['doors'][number][] => {
+    const anchor = level.doors[door.id];
+    if (!anchor || door.id === 'DOOR_EXIT_R01') return [];
+    const [x, y, z] = anchor.position;
+    return [{
+      id: door.id, position: [x, y + door.height / 2, z], yaw: anchor.yaw,
+      size: [door.width, door.height, WALL_THICKNESS],
+    }];
+  });
+  return { walkableMeshes: level.walkableMeshes, doors };
+}
 
 interface CachedPath {
   points: Position[];
@@ -33,12 +50,15 @@ function updatePath(
   return cache.points;
 }
 
-function useNavigation() {
+function useNavigation(level?: ParsedBlenderLevel) {
   const navigation = useRef<Navigation>(null);
   useEffect(() => {
+    if (level && level.walkableMeshes.length === 0) return;
     let active = true;
     let allocated: Navigation | undefined;
-    void import('../engine/navmesh').then(({ createZombieNavMesh }) => active ? createZombieNavMesh() : undefined)
+    void import('../engine/navmesh').then(({ createZombieNavMesh }) =>
+      active ? createZombieNavMesh(level && importedNavigation(level)) : undefined,
+    )
       .then((result) => {
         if (!result) return;
         if (!active) result.dispose();
@@ -52,20 +72,22 @@ function useNavigation() {
       navigation.current = null;
       allocated?.dispose();
     };
-  }, []);
+  }, [level]);
   return navigation;
 }
 
-export function ZombieSystem() {
-  const navigation = useNavigation();
+export function ZombieSystem({ level }: { level?: ParsedBlenderLevel }) {
+  const navigation = useNavigation(level);
   const physics = useRapier();
   const caches = useRef(mapZombies<CachedPath>(() => ({ points: [], remaining: 0, damagePulse: -1 })));
   const reset = useRef(-1);
+  const previousNavigation = useRef<Navigation>(null);
 
   useFrame((_, frameDelta) => {
     const game = useGameStore.getState();
     const doorsChanged = navigation.current?.syncDoors(game.flags);
-    if (doorsChanged || reset.current !== runtimeState.resetCount) {
+    if (doorsChanged || previousNavigation.current !== navigation.current || reset.current !== runtimeState.resetCount) {
+      previousNavigation.current = navigation.current;
       reset.current = runtimeState.resetCount;
       for (const cache of Object.values(caches.current)) cache.remaining = 0;
     }
