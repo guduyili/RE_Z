@@ -10,6 +10,7 @@
 - AI 编程协作工程守则：[AGENTS.md](./AGENTS.md)
 - 完整数据化策划案（世界观 / R01–R06 / 战斗与分离式 DA / 4×6 背包 / 4 份文档）：[docs/GAME_DESIGN.md](./docs/GAME_DESIGN.md)
 - 四阶段渐进式交付路线与 Blender 资产规范：[docs/SPRINT_ROADMAP.md](./docs/SPRINT_ROADMAP.md)
+- Blender 精确坐标建房与导出对照表（Y-up ↔ Z-up 换算）：[docs/BLENDER_BLUEPRINT.md](./docs/BLENDER_BLUEPRINT.md)
 
 ## 开发与校验命令
 
