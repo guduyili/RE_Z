@@ -10,6 +10,7 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "test:e2e": "playwright test",
+    "assets:optimize": "bash scripts/optimize-assets.sh",
     "preview": "vite preview"
   },
   "dependencies": {
@@ -21,6 +22,7 @@
     "howler": "^2.2.4",
     "leva": "^0.10.1",
     "lucide-react": "^1.89.0",
+    "postprocessing": "^6.39.6",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "recast-navigation": "^0.44.0",
