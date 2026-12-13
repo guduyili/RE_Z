@@ -11,6 +11,7 @@
 - 完整数据化策划案（世界观 / R01–R06 / 战斗与分离式 DA / 4×6 背包 / 4 份文档）：[docs/GAME_DESIGN.md](./docs/GAME_DESIGN.md)
 - 四阶段渐进式交付路线与 Blender 资产规范：[docs/SPRINT_ROADMAP.md](./docs/SPRINT_ROADMAP.md)
 - Blender 精确坐标建房与导出对照表（Y-up ↔ Z-up 换算）：[docs/BLENDER_BLUEPRINT.md](./docs/BLENDER_BLUEPRINT.md)
+- 线上发布与部署指南（Cloudflare Pages / itch.io / Mixamo 替换）：[docs/DEPLOYMENT.md](./docs/DEPLOYMENT.md)
 
 ## 开发与校验命令
 
@@ -38,6 +39,9 @@ bash scripts/build-blender-assets.sh
 
 # 仅压缩 Blender 导出的 GLB 资产（assets-raw/*.glb -> public/assets/*.glb）
 npm run assets:optimize
+
+# 打包 itch.io 相对路径发布包（校验 < 25MB，输出 dist-itch.zip）
+bash scripts/package-itch.sh
 ```
 
 ## 里程碑进度
@@ -52,3 +56,4 @@ npm run assets:optimize
 - [x] v1.3 资产管线与沉浸升级：主角/双武器/道具 `.glb` 热替换加载器与防寒工装升级、程序化丧尸合批降 Draw Call、真实门开启动画（铰链推开/电动滑移/卷帘门）、准星三部位命中反馈与 `F3` WebGL 性能预算监控
 - [x] v1.4 Codex × Blender 5.3.1 自动化冷库实装：`scripts/blender/` 模块化建房与 24 件硬表面道具、7 套烘焙 PBR 湿水泥/瓷砖/锈钢/冰霜贴图、Cycles `uv1` 常驻 AO + R04 暖红光照图烘焙、Meshopt + WebP 压缩（`2.92 MB / 25 MB`）与默认加载全量 17 条 Chromium E2E 实测通过
 - [x] v1.5 RE2R 恐怖沉浸深化：步频镜头晃动（举枪抑制至 `0.06×`）与分房间脚步声、手电呼吸微晃、`0.85s` 扑咬挣脱窗口与无视冷却反推、空仓提示与 8 槽 `InstancedMesh` 抛壳、R02 爆灯 16 颗火花、濒死 `DANGER` 暗红双拍心跳脉动与开门清理门板弹孔
+- [x] v1.6 蒙皮骨骼角色与发布完善：Blender 5.3.1 自动化导出单蒙皮多动作主角（陈屿 7 态）与双丧尸（巡检员 / 主管各 8 态）默认加载、首屏非阻塞预热进度条、三档持久化画质预设（高 / 中 / 低联动 DPR、阴影分辨率、IBL 与后处理）、移动竖屏横屏提示、Cloudflare Pages `_headers`、itch.io 相对路径一键打包脚本与部署文档（总 3D 资产 `3.33 MiB / 25 MiB`，全量 27 条 Chromium E2E 实测通过）

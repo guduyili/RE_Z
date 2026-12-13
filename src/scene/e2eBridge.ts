@@ -1,6 +1,6 @@
 import type { RootState } from '@react-three/fiber';
 import type { RapierRigidBody } from '@react-three/rapier';
-import { ACESFilmicToneMapping, Light, Mesh, NoToneMapping, PointLight, SpotLight, Vector3 } from 'three';
+import { ACESFilmicToneMapping, Light, Mesh, NoToneMapping, PointLight, SkinnedMesh, SpotLight, Vector3 } from 'three';
 import type { HitZone } from '../config/combat';
 import type { DoorId } from '../config/level';
 import { findRoomAt, PLAYER_SPAWN } from '../config/level';
@@ -93,6 +93,18 @@ function inspectLighting({ scene, gl }: RenderScene) {
   };
 }
 
+function inspectCharacters({ scene }: RenderScene) {
+  let skinnedMeshes = 0;
+  let frustumCulledCount = 0;
+  scene.traverse((object) => {
+    if (object instanceof SkinnedMesh) {
+      skinnedMeshes++;
+      if (object.frustumCulled) frustumCulledCount++;
+    }
+  });
+  return { skinnedMeshes, frustumCulledCount };
+}
+
 interface E2EBridge {
   teleport(x: number, z: number, yaw?: number): void;
   interact(): void;
@@ -105,6 +117,7 @@ interface E2EBridge {
   getPerfStats(): typeof runtimeState.perfStats;
   triggerTestDamage(amount: number): void;
   getLighting(): ReturnType<typeof inspectLighting>;
+  getCharacterStats(): ReturnType<typeof inspectCharacters>;
   aimAndShootZombie(id: ZombieId, hitZone: HitZone, focused?: boolean): void;
   shove(): ZombieId[];
 }
@@ -162,6 +175,7 @@ export function mountE2EBridge(
     getPerfStats: () => ({ ...runtimeState.perfStats }),
     triggerTestDamage: (amount) => useGameStore.getState().applyDamage(amount),
     getLighting: () => inspectLighting(getShotScene(false)),
+    getCharacterStats: () => inspectCharacters(getShotScene(false)),
     aimAndShootZombie(id, hitZone, focused = false) {
       const { spawned, hp } = runtimeState.zombies[id];
       if (!spawned || hp <= 0 || useGameStore.getState().mode !== 'PLAYING') return;

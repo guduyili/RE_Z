@@ -36,9 +36,10 @@ function updatePath(
   return cache.points;
 }
 
-function useNavigation(level?: ParsedBlenderLevel) {
+function useNavigation(level?: ParsedBlenderLevel, enabled = true) {
   const navigation = useRef<Navigation>(null);
   useEffect(() => {
+    if (!enabled) return;
     if (level && level.walkableMeshes.length === 0) return;
     let active = true;
     let allocated: Navigation | undefined;
@@ -58,7 +59,7 @@ function useNavigation(level?: ParsedBlenderLevel) {
       navigation.current = null;
       allocated?.dispose();
     };
-  }, [level]);
+  }, [level, enabled]);
   return navigation;
 }
 
@@ -107,8 +108,8 @@ function stepAgent(
   return damage;
 }
 
-export function ZombieSystem({ level }: { level?: ParsedBlenderLevel }) {
-  const navigation = useNavigation(level);
+export function ZombieSystem({ level, navReady = true }: { level?: ParsedBlenderLevel; navReady?: boolean }) {
+  const navigation = useNavigation(level, navReady);
   const physics = useRapier();
   const caches = useRef(mapZombies<CachedPath>(() => ({ points: [], remaining: 0, damagePulse: -1 })));
   const reset = useRef(-1);

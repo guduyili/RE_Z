@@ -3,7 +3,7 @@ import { audioManager } from '../audio/AudioManager';
 import { selectEffectiveControlScheme, useControlStore } from '../store/useControlStore';
 import type { ControlScheme } from '../store/useControlStore';
 import { useGameStore } from '../store/useGameStore';
-import { useGraphicsStore } from '../store/useGraphicsStore';
+import { getQualitySettings, useGraphicsStore } from '../store/useGraphicsStore';
 import { restartInspection, resumeInspection, startInspection } from './sessionActions';
 
 function TitleScreen() {
@@ -46,7 +46,9 @@ function ControlSettings() {
 }
 
 function PausePanel({ gameOver }: { gameOver: boolean }) {
-  const { postFxEnabled, togglePostFx, perfOverlayEnabled, togglePerfOverlay } = useGraphicsStore();
+  const {
+    qualityPreset, cycleQualityPreset, postFxEnabled, togglePostFx, perfOverlayEnabled, togglePerfOverlay,
+  } = useGraphicsStore();
   const [muted, setMuted] = useState(() => audioManager.isMuted());
   return (
     <div className="game-modal">
@@ -58,6 +60,9 @@ function PausePanel({ gameOver }: { gameOver: boolean }) {
           {!gameOver && <>
             <button className="game-button game-button-primary" type="button" onClick={resumeInspection}>继续巡检</button>
             <ControlSettings />
+            <button className="game-button" type="button" data-testid="btn-cycle-quality" onClick={cycleQualityPreset}>
+              画面画质：<span>{getQualitySettings(qualityPreset).label}</span>
+            </button>
             <button className="game-button" type="button" data-testid="btn-toggle-postfx"
               aria-pressed={postFxEnabled} onClick={togglePostFx}>
               画面后处理：<span>{postFxEnabled ? '开启' : '关闭'}</span>

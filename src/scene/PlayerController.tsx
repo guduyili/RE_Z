@@ -7,6 +7,7 @@ import type { RefObject } from 'react';
 import { MathUtils } from 'three';
 import type { Group } from 'three';
 import { audioManager } from '../audio/AudioManager';
+import { ASSET_URLS } from '../config/assetUrls';
 import { ALLOW_HIP_FIRE, COLLISION } from '../config/combat';
 import { findRoomAt, PLAYER_SPAWN, ROOMS, WALKIE_R02 } from '../config/level';
 import { stepHeadBob } from '../engine/immersion';
@@ -243,7 +244,7 @@ function usePlayerFrame(
 
 export function PlayerController() {
   const physics = useRapier();
-  const model = useOptionalGlb(import.meta.env.VITE_PLAYER_GLB_URL, createPlayerModelInstance);
+  const model = useOptionalGlb(ASSET_URLS.player, createPlayerModelInstance);
   const player = useRef<RapierRigidBody>(null);
   const silhouette = useRef<Group>(null);
   const weapon = useRef<WeaponRigHandle>(null);

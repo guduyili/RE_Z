@@ -63,3 +63,92 @@ it.runIf(GENERATED_ASSETS.level)('实际压缩资产只挂载一套碰撞，R04 
     vi.unstubAllGlobals();
   }
 });
+
+import { Box3, SkinnedMesh, Vector3 } from 'three';
+import type { Object3D } from 'three';
+import { createPlayerModelInstance, resolvePlayerClipMap } from '../characterAssetLoader';
+import { createZombieModelInstance, resolveZombieClipMap } from '../zombieModelLoader';
+import { resolveAssets } from '../../config/assetUrls';
+
+it('三种角色默认使用发布文件，逐个允许环境覆盖', () => {
+  expect(resolveAssets({}, GENERATED_ASSETS)).toMatchObject({
+    player: '/assets/player-chenyu.glb', zombie: '/assets/zombie-staff.glb', boss: '/assets/zombie-supervisor.glb',
+  });
+  expect(resolveAssets({ VITE_ZOMBIE_GLB_URL: ' a ', VITE_BOSS_GLB_URL: 'b', VITE_PLAYER_GLB_URL: 'c' },
+    GENERATED_ASSETS)).toMatchObject({ zombie: 'a', boss: 'b', player: 'c' });
+});
+
+async function character(name: string) {
+  vi.stubGlobal('self', globalThis);
+  vi.stubGlobal('createImageBitmap', async () => ({ width: 1, height: 1 }));
+  try {
+    return await decode('/assets/' + name + '.glb');
+  } finally {
+    vi.unstubAllGlobals();
+  }
+}
+
+function checkSkin(root: Object3D) {
+  const skins = root.getObjectsByProperty('isSkinnedMesh', true);
+  expect(skins).toHaveLength(1);
+  const skin = skins[0];
+  if (!(skin instanceof SkinnedMesh)) throw new Error('Rule[SKIN] 未找到 SkinnedMesh，应有一个蒙皮网格');
+  expect(skin.frustumCulled).toBe(false);
+  expect(Array.isArray(skin.material)).toBe(false);
+  expect(skin.material).toMatchObject({ map: expect.anything(), roughnessMap: expect.anything() });
+  expect(new Box3().setFromObject(skin, true).min.y).toBeCloseTo(0, 2);
+  for (const [bone, y] of [['Head', 1.56], ['Spine1', 1.12], ['LeftLeg', 0.8], ['RightLeg', 0.8]] as const) {
+    expect(skin.skeleton.getBoneByName('mixamorig' + bone)?.getWorldPosition(new Vector3()).y).toBeCloseTo(y, 2);
+  }
+}
+
+it.each(['zombie-staff', 'zombie-supervisor'])('%s 独立受击材质、四个命中盒与八态动画', async (name) => {
+  const gltf = await character(name);
+  const model = createZombieModelInstance(gltf.scene, gltf.animations, 'zombie_a');
+  try {
+    checkSkin(model.root);
+    expect(model.hitZoneCount).toBe(4);
+    expect(model.collectHitMaterials()).toHaveLength(1);
+    const sourceSkin = gltf.scene.getObjectByProperty('isSkinnedMesh', true);
+    expect(sourceSkin).toBeInstanceOf(SkinnedMesh);
+    expect(model.collectHitMaterials()[0]).not.toBe((sourceSkin as SkinnedMesh).material);
+    const mapping = resolveZombieClipMap(gltf.animations);
+    expect(new Set(Object.values(mapping)).size).toBe(8);
+    const head = () => model.root.getObjectByName('mixamorigHead')?.getWorldPosition(new Vector3()).y;
+    for (const state of ['IDLE', 'PLAY_DEAD', 'RISING', 'CHASE', 'HIT_STAGGER', 'ATTACK', 'KNEEL', 'DEAD'] as const) {
+      for (let frame = 0; frame < 30; frame++) model.syncState(state, 0.05);
+      expect(model.mixer.existingAction(mapping[state]!)?.time).toBeGreaterThanOrEqual(0);
+      if (state === 'KNEEL') expect(head()).toBeLessThan(1.25);
+      if (state === 'RISING') expect(head()).toBeGreaterThan(1.45);
+      if (state === 'DEAD' || state === 'PLAY_DEAD') expect(head()).toBeLessThan(0.35);
+    }
+  } finally {
+    model.dispose();
+    disposeGlbResources(gltf.scenes);
+  }
+});
+
+it('陈屿七态动画驱动右手，瞄准时挂点朝向 -Z', async () => {
+  const gltf = await character('player-chenyu');
+  const model = createPlayerModelInstance(gltf.scene, gltf.animations);
+  try {
+    checkSkin(model.root);
+    const mapping = resolvePlayerClipMap(gltf.animations);
+    expect(new Set(Object.values(mapping)).size).toBe(7);
+    const heights = new Set<number>();
+    for (const state of ['IDLE', 'WALK', 'SPRINT', 'AIM_IDLE', 'AIM_WALK', 'SHOVE', 'HURT'] as const) {
+      model.syncState(state, 0.22);
+      const hand = model.handAnchor!;
+      heights.add(hand.getWorldPosition(new Vector3()).y);
+      expect(model.mixer.existingAction(mapping[state]!)?.time).toBeGreaterThan(0);
+      if (state.startsWith('AIM')) {
+        expect(hand.getWorldDirection(new Vector3()).z).toBeGreaterThan(0.99);
+        expect(hand.localToWorld(new Vector3(0, 0.087, -0.226)).z).toBeLessThan(-0.5);
+      }
+    }
+    expect(heights.size).toBeGreaterThan(3);
+  } finally {
+    model.dispose();
+    disposeGlbResources(gltf.scenes);
+  }
+});

@@ -110,8 +110,8 @@ class Mesh(TypedDict):
 class Accessor(TypedDict, total=False):
     count: int
     type: str
-    min: Position
-    max: Position
+    min: list[float]
+    max: list[float]
 
 
 class Scene(TypedDict, total=False):

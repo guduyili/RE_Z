@@ -6,6 +6,8 @@ import { InventoryModal } from './ui/InventoryModal';
 import { SafeKeypadModal } from './ui/SafeKeypadModal';
 import { PerfOverlay } from './ui/PerfOverlay';
 import { HudOverlay } from './ui/HudOverlay';
+import { LoadingOverlay } from './ui/LoadingOverlay';
+import { OrientationHint } from './ui/OrientationHint';
 import { TitlePauseOverlay } from './ui/TitlePauseOverlay';
 
 export function App() {
@@ -20,6 +22,8 @@ export function App() {
       <SafeKeypadModal />
       <DocumentModal />
       <ClearSummaryModal />
+      <LoadingOverlay />
+      <OrientationHint />
       <PerfOverlay />
     </main>
   );

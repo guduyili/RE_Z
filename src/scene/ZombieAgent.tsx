@@ -4,6 +4,7 @@ import type { RapierCollider, RapierRigidBody } from '@react-three/rapier';
 import { useEffect, useRef } from 'react';
 import type { RefObject } from 'react';
 import { Color, Group, MathUtils, Mesh, MeshStandardMaterial } from 'three';
+import { ASSET_URLS } from '../config/assetUrls';
 import { COLLISION, KNEE_STAGGER } from '../config/combat';
 import { ZOMBIES } from '../config/zombies';
 import type { ZombieId } from '../config/zombies';
@@ -163,9 +164,7 @@ function useZombieVisual(id: ZombieId, group: RefObject<Group | null>) {
         container.add(next.root);
       }
     };
-    replace(createWhiteboxVisual(id));
-    const url = resolveZombieGlbUrl(ZOMBIES[id].isSupervisor
-      ? import.meta.env.VITE_BOSS_GLB_URL : import.meta.env.VITE_ZOMBIE_GLB_URL);
+    const url = resolveZombieGlbUrl(ZOMBIES[id].isSupervisor ? ASSET_URLS.boss : ASSET_URLS.zombie);
     if (url) {
       void loadZombieGlbTemplate(url).then((template) => {
         if (!active) return;
@@ -173,8 +172,13 @@ function useZombieVisual(id: ZombieId, group: RefObject<Group | null>) {
           replace(createModelVisual(id, template));
         } catch (error) {
           console.warn('丧尸 GLB 实例初始化失败，继续使用白盒模型', id, error);
+          replace(createWhiteboxVisual(id));
         }
-      }, () => { /* The loader logged the failure. Keep the whitebox model. */ });
+      }, () => {
+        if (active) replace(createWhiteboxVisual(id));
+      });
+    } else {
+      replace(createWhiteboxVisual(id));
     }
     return () => { active = false; replace(null); };
   }, [group, id]);

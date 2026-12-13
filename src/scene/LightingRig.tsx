@@ -7,12 +7,15 @@ import type { Mesh, SpotLight, Texture } from 'three';
 import { EMERGENCY_LIGHTS } from '../config/level';
 import { runtimeState } from '../engine/runtimeState';
 import { useGameStore } from '../store/useGameStore';
+import { getQualitySettings, useGraphicsStore } from '../store/useGraphicsStore';
+import { useLoadingStore } from '../store/useLoadingStore';
 import { devTuning } from './devTuning';
 import { createFlashlightCookieTexture } from './proceduralMaterials';
 
 const BEAM_LENGTH = 5;
+const INITIAL_SHADOW_MAP_SIZE: [number, number] = [1024, 1024];
 
-function Flashlight() {
+function Flashlight({ shadowMapSize }: { shadowMapSize: number }) {
   const light = useRef<SpotLight>(null);
   const beam = useRef<Mesh>(null);
   const [cookie, setCookie] = useState<Texture>();
@@ -21,6 +24,15 @@ function Flashlight() {
     setCookie(texture);
     return () => texture.dispose();
   }, []);
+  useEffect(() => {
+    const spot = light.current;
+    if (!spot) return;
+    if (spot.shadow.mapSize.x === shadowMapSize && spot.shadow.mapSize.y === shadowMapSize) return;
+    spot.shadow.mapSize.set(shadowMapSize, shadowMapSize);
+    spot.shadow.map?.dispose();
+    spot.shadow.map = null;
+    spot.shadow.needsUpdate = true;
+  }, [shadowMapSize]);
   const [vectors] = useState(() => ({
     target: new Object3D(), nose: new Vector3(), direction: new Vector3(), up: new Vector3(0, 1, 0),
   }));
@@ -55,7 +67,7 @@ function Flashlight() {
     <>
       <primitive object={vectors.target} />
       <spotLight ref={light} castShadow={true} map={cookie} target={vectors.target} intensity={0} angle={0.45} penumbra={0.65}
-        decay={2} distance={17} shadow-mapSize={[1024, 1024]} shadow-bias={-0.00015} shadow-normalBias={0.025} />
+        decay={2} distance={17} shadow-mapSize={INITIAL_SHADOW_MAP_SIZE} shadow-bias={-0.00015} shadow-normalBias={0.025} />
       <mesh ref={beam} visible={false} renderOrder={1}>
         <coneGeometry args={[1, BEAM_LENGTH, 32, 1, true]} />
         <meshBasicMaterial color="#a7c7d6" transparent opacity={0.022} depthWrite={false}
@@ -79,9 +91,9 @@ function EmergencyLights() {
   ));
 }
 
-function ColdStorageEnvironment() {
+function ColdStorageEnvironment({ intensity }: { intensity: number }) {
   return (
-    <Environment resolution={64} frames={1} environmentIntensity={0.14}>
+    <Environment resolution={64} frames={1} environmentIntensity={intensity}>
       <Lightformer form="rect" color="#c3e3fa" intensity={1.25} position={[0, 4, 0]}
         rotation={[Math.PI / 2, 0, 0]} scale={[7, 0.65, 1]} />
       <Lightformer form="rect" color="#527992" intensity={0.48} position={[-4, 1, -2]}
@@ -96,6 +108,8 @@ function ColdStorageEnvironment() {
 
 export function LightingRig() {
   const { gl, scene, camera } = useThree();
+  const qualityPreset = useGraphicsStore((state) => state.qualityPreset);
+  const quality = getQualitySettings(qualityPreset);
   const compiled = useRef(false);
 
   useEffect(() => {
@@ -103,6 +117,7 @@ export function LightingRig() {
       if (compiled.current) return;
       gl.compile(scene, camera);
       compiled.current = true;
+      useLoadingStore.getState().markShadersCompiled();
     });
     return () => cancelAnimationFrame(frame);
   }, [gl, scene, camera]);
@@ -112,9 +127,9 @@ export function LightingRig() {
       <color attach="background" args={['#080d13']} />
       <fogExp2 attach="fog" args={['#0e1720', 0.062]} />
       <ambientLight castShadow={false} color="#a1bdd0" intensity={0.13} />
-      <ColdStorageEnvironment />
+      <ColdStorageEnvironment intensity={quality.environmentIntensity} />
       <EmergencyLights />
-      <Flashlight />
+      <Flashlight shadowMapSize={quality.shadowMapSize} />
     </>
   );
 }

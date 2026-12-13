@@ -3,8 +3,11 @@ from blueprint import ROOT
 
 
 def write_assets() -> None:
-    files = {"level": "cold-storage-b2.glb", "props": "props-pack.glb", "pistol": "wpn-pistol.glb",
-             "shotgun": "wpn-shotgun.glb", "ktx2": "basis/"}
+    files = {
+        "level": "cold-storage-b2.glb", "props": "props-pack.glb",
+        "zombie": "zombie-staff.glb", "boss": "zombie-supervisor.glb", "player": "player-chenyu.glb",
+        "pistol": "wpn-pistol.glb", "shotgun": "wpn-shotgun.glb", "ktx2": "basis/",
+    }
     assets = ROOT / "public/assets"
     output = ROOT / "src/config/generatedAssets.ts"
     lines = ["// Updated after scripts/build-blender-assets.sh verifies the output.",

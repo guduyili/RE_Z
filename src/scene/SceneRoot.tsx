@@ -6,7 +6,7 @@ import { ACESFilmicToneMapping } from 'three';
 import { runtimeState } from '../engine/runtimeState';
 import { ASSET_URLS } from '../config/assetUrls';
 import { useGameStore } from '../store/useGameStore';
-import { useGraphicsStore } from '../store/useGraphicsStore';
+import { getQualitySettings, useGraphicsStore } from '../store/useGraphicsStore';
 import { CombatEffects } from './CombatEffects';
 import { devTuning, togglePowerPreview } from './devTuning';
 import { LevelLoader } from './LevelLoader';
@@ -78,7 +78,7 @@ function GameWorld(levelOptions: SceneLevelOptions) {
   return (
     <Physics paused={!isPlaying} colliders={false} timeStep={1 / 60}>
       <PlayerController />
-      <LevelLoader {...levelOptions}>{(level) => <ZombieSystem level={level} />}</LevelLoader>
+      <LevelLoader {...levelOptions}>{(level, navReady) => <ZombieSystem level={level} navReady={navReady} />}</LevelLoader>
       <LightingRig />
       <CombatEffects />
     </Physics>
@@ -91,10 +91,12 @@ export function SceneRoot({
   ktx2TranscoderPath = ASSET_URLS.ktx2,
 }: SceneLevelOptions) {
   usePointerLockLifecycle();
+  const qualityPreset = useGraphicsStore((state) => state.qualityPreset);
+  const { dpr } = getQualitySettings(qualityPreset);
   return (
     <>
       <div id="game-viewport" className="game-viewport" onClick={() => { if (usesGamePointerLock()) void requestGamePointerLock(); }}>
-        <Canvas shadows dpr={[1, 1.5]} gl={rendererOptions}
+        <Canvas shadows dpr={dpr} gl={rendererOptions}
           camera={{ fov: 61, near: 0.055, far: 55 }}>
           <Suspense fallback={null}>
             <PerfSampler />

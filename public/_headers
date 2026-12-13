@@ -1,14 +1,35 @@
+/assets/*.glb
+  Cache-Control: public, max-age=31536000, immutable
+  Content-Type: model/gltf-binary
+
+/assets/*.png
+  Cache-Control: public, max-age=31536000, immutable
+
+/assets/*.webp
+  Cache-Control: public, max-age=31536000, immutable
+
+/assets/*.ktx2
+  Cache-Control: public, max-age=31536000, immutable
+  Content-Type: image/ktx2
+
+/assets/*.wasm
+  Cache-Control: public, max-age=31536000, immutable
+  Content-Type: application/wasm
+
 /assets/*
   Cache-Control: public, max-age=31536000, immutable
 
 /*.wasm
   Cache-Control: public, max-age=31536000, immutable
+  Content-Type: application/wasm
 
 /*.glb
   Cache-Control: public, max-age=31536000, immutable
+  Content-Type: model/gltf-binary
 
 /*.ktx2
   Cache-Control: public, max-age=31536000, immutable
+  Content-Type: image/ktx2
 
 /*
   X-Content-Type-Options: nosniff

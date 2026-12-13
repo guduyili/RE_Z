@@ -15,6 +15,7 @@ run_blender() {
 }
 run_blender build_level.py "$@"
 run_blender build_props_weapons.py
+run_blender build_characters.py
 stage="$(mktemp -d "${TMPDIR:-/tmp}/rez-assets.XXXXXXXX")"
 trap 'rm -rf "$stage"' EXIT
 if [[ -d public/assets ]]; then cp -R public/assets/. "$stage/"; fi

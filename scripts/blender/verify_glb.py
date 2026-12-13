@@ -74,7 +74,8 @@ def mesh_bounds(doc: Document, node: Node) -> tuple[list[float], list[float]]:
     attrs = [at(doc["accessors"], p["attributes"]["POSITION"]) for p in primitives(doc, node)]
     require(bool(attrs), "MESH", node, "one or more primitives")
     for attr in attrs:
-        require("min" in attr and "max" in attr, "BOUNDS", attr, "POSITION min/max")
+        require("min" in attr and "max" in attr and len(attr["min"]) == 3 and len(attr["max"]) == 3,
+                "BOUNDS", attr, "POSITION vec3 min/max")
     pos = node.get("translation", [0]*3)
     return ([min(a["min"][i] for a in attrs) + pos[i] for i in range(3)],
             [max(a["max"][i] for a in attrs) + pos[i] for i in range(3)])
@@ -134,6 +135,22 @@ def verify_props(doc: Document, data: Blueprint) -> None:
                 "PROP_SIZE", (lo, hi), f"{name} centered, half extents {expected}")
 
 
+def verify_character(doc: Document, name: str, expected_clips: int, max_tris: int, need_hand: bool) -> None:
+    skins = doc.get("skins", [])
+    require(len(skins) == 1, "CHAR_SKIN", len(skins), f"{name} single SkinnedMesh")
+    animations = doc.get("animations", [])
+    require(len(animations) >= expected_clips, "CHAR_ANIMS", len(animations), f"{name} >= {expected_clips} actions")
+    node_names = {node.get("name", "") for node in doc["nodes"]}
+    required = {"mixamorigHips", "mixamorigSpine1", "mixamorigHead", "mixamorigLeftLeg", "mixamorigRightLeg"}
+    if need_hand:
+        required.add("mixamorigRightHand")
+    missing = sorted(required - node_names)
+    require(not missing, "CHAR_BONES", missing, f"{name} standard Mixamo bones")
+    count = triangles(doc)
+    require(0 < count < max_tris, "CHAR_TRIS", count, f"{name} < {max_tris}")
+    print(f"{name}: {len(doc['nodes'])} nodes, {count} triangles, {len(animations)} animations")
+
+
 def verify(directory: Path) -> None:
     data = load_blueprint()
     total = sum(p.stat().st_size for p in directory.rglob("*") if p.is_file())
@@ -149,6 +166,14 @@ def verify(directory: Path) -> None:
         if name == "cold-storage-b2":
             require(count < 120000, "LEVEL_TRIS", count, "<120000")
         print(f"{name}: {len(doc['nodes'])} nodes, {count} triangles")
+    for name, clips, max_tris, need_hand in (
+        ("zombie-staff", 8, 5000, False),
+        ("zombie-supervisor", 8, 5500, False),
+        ("player-chenyu", 7, 5500, True),
+    ):
+        char_path = directory / f"{name}.glb"
+        require(char_path.exists(), "CHAR_FILE", str(char_path), "exported character GLB")
+        verify_character(read_glb(char_path), name, clips, max_tris, need_hand)
     for path in directory.glob("wpn-*.glb"):
         count = triangles(read_glb(path))
         require(count < 6000, "MODEL_TRIS", count, "<6000")

@@ -21,7 +21,9 @@ def optimize(src: Path, dst: Path, texture: str, limit: int) -> None:
         meshopt.EXP_FILTER_BITS = 24
     bpy.ops.export_scene.gltf(
         filepath=str(dst.resolve()), export_format="GLB", export_yup=True, export_extras=True,
-        export_cameras=False, export_lights=False, export_meshopt_compression_enable=True,
+        export_cameras=False, export_lights=False, export_animations=True,
+        export_animation_mode="ACTIONS", export_force_sampling=True,
+        export_meshopt_compression_enable=True,
         export_meshopt_extension="EXT_meshopt_compression", export_image_format="AUTO" if texture == "ktx2" else "WEBP",
         export_image_add_compressed_images=texture == "ktx2", export_compressed_images_type="KTX2",
         export_use_ktx_compression=texture == "ktx2", export_image_quality=90,

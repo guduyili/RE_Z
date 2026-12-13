@@ -11,6 +11,7 @@ import { runtimeState } from '../engine/runtimeState';
 import type { DoorId, Vec3 } from '../config/level';
 import { useGameStore } from '../store/useGameStore';
 import { useInventoryStore } from '../store/useInventoryStore';
+import { useLoadingStore } from '../store/useLoadingStore';
 import { createPropCollection } from './characterAssetLoader';
 import { useOptionalGlb } from './useOptionalGlb';
 import { CabinetIndicators, IndustrialLevelDetails } from './IndustrialLevelDetails';
@@ -277,19 +278,33 @@ function WhiteboxStructure({ materials, children }: { materials?: Materials; chi
   );
 }
 
+function WhiteboxColliders({ children }: { children: React.ReactNode }) {
+  return (
+    <group name={SHOT_SURFACES_NAME}>
+      <RigidBody type="fixed" colliders={false} name="B2 结构">
+        {[...LEVEL_BOXES, ...solidProps].map(({ id, position, size }) => (
+          <CuboidCollider key={id} position={position} args={halfExtents(size)} />
+        ))}
+      </RigidBody>
+      {children}
+    </group>
+  );
+}
+
 interface LevelProps {
   children?: React.ReactNode;
   anchors?: ParsedBlenderLevel['doors'];
+  loading?: boolean;
 }
 
-export function LevelWithInteractions({ children, anchors }: LevelProps) {
+export function LevelWithInteractions({ children, anchors, loading = false }: LevelProps) {
   const [materials, setMaterials] = useState<Materials>();
   useEffect(() => {
     const assets = createProceduralMaterials();
     setMaterials(assets);
     return () => assets.dispose();
   }, []);
-  const templates = useOptionalGlb(ASSET_URLS.props, createPropCollection)?.templates;
+  const templates = useOptionalGlb(ASSET_URLS.props, createPropCollection, useLoadingStore.getState().markPropsReady)?.templates;
   const interactions = (
     <>
       {solidProps.map((prop) => <Box key={prop.id} name={prop.id} template={templates?.get(prop.id)} {...prop} />)}
@@ -298,7 +313,10 @@ export function LevelWithInteractions({ children, anchors }: LevelProps) {
       <TargetMarkers />
     </>
   );
-  if (!children) return <WhiteboxStructure materials={materials}>{interactions}</WhiteboxStructure>;
+  if (!children) {
+    if (loading) return <WhiteboxColliders>{interactions}</WhiteboxColliders>;
+    return <WhiteboxStructure materials={materials}>{interactions}</WhiteboxStructure>;
+  }
   return (
     <>
       <group name={SHOT_SURFACES_NAME}>{children}{interactions}</group>

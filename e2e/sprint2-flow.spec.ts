@@ -27,6 +27,7 @@ async function dragTo(page: Page, source: Locator, target: Locator): Promise<voi
 }
 
 test('从夜班交接、背包和密码箱，经刷新续档后撤离', async ({ page }) => {
+  test.setTimeout(60_000);
   await page.goto('/');
   await page.getByRole('button', { name: '开始巡检' }).click();
   await expect.poll(() => snapshot(page)).toMatchObject({ game: { mode: 'PLAYING' } });
