@@ -3,6 +3,7 @@ import { useRapier } from '@react-three/rapier';
 import { useEffect, useRef } from 'react';
 import { audioManager } from '../audio/AudioManager';
 import { mapZombies, ZOMBIE_IDS } from '../config/zombies';
+import { escapeGrapple, stepGrapple, triggerGrapple } from '../engine/immersion';
 import { runtimeState } from '../engine/runtimeState';
 import type { Position } from '../engine/runtimeState';
 import { isPositionInSafeRoom, stepZombieAI } from '../engine/zombieAI';
@@ -61,6 +62,51 @@ function useNavigation(level?: ParsedBlenderLevel) {
   return navigation;
 }
 
+function hurtPlayer(damage: number): boolean {
+  useGameStore.getState().applyDamage(damage);
+  audioManager.playSfx('playerHurt');
+  const alive = useGameStore.getState().hp > 0;
+  if (!alive) escapeGrapple(runtimeState.grapple);
+  return alive;
+}
+
+function advanceGrapple(delta: number): boolean {
+  const { grapple, zombies } = runtimeState;
+  if (!grapple.active) return true;
+  if (grapple.zombieId && zombies[grapple.zombieId].hp <= 0) {
+    escapeGrapple(grapple);
+    return true;
+  }
+  const { finished, biteDamage } = stepGrapple(grapple, delta);
+  return !finished || hurtPlayer(biteDamage);
+}
+
+function syncWake(zombie: ZombieRuntime, previous: ZombieRuntime['state']): void {
+  const game = useGameStore.getState();
+  if (!game.zombies[zombie.id].awake && zombie.awake) game.syncZombieSnapshot(zombie.id, { awake: true });
+  if (zombie.state === 'CHASE' && (previous === 'IDLE' || previous === 'RISING')) {
+    audioManager.playZombieGroan(zombie.position);
+  }
+}
+
+function stepAgent(
+  zombie: ZombieRuntime, cache: CachedPath, delta: number, navigation: Navigation | null,
+  physics: ReturnType<typeof useRapier>, inSafeRoom: boolean,
+): number {
+  const game = useGameStore.getState();
+  const { playerPosition } = runtimeState;
+  if (!zombie.spawned || zombie.hp <= 0) return 0;
+  const { state: previous, position } = zombie;
+  const distance = Math.hypot(position.x - playerPosition.x, position.z - playerPosition.z);
+  const hasLineOfSight = !inSafeRoom && distance <= 1.15 && hasZombieLineOfSight(physics, position, playerPosition);
+  const chasing = previous === 'CHASE' && !inSafeRoom;
+  if (!chasing) cache.remaining = 0;
+  const path = chasing ? updatePath(cache, navigation, zombie, playerPosition, delta) : [];
+  const damage = stepZombieAI(zombie, { delta, playerPosition, flags: game.flags, path, hasLineOfSight });
+  syncWake(zombie, previous);
+  return damage;
+}
+
 export function ZombieSystem({ level }: { level?: ParsedBlenderLevel }) {
   const navigation = useNavigation(level);
   const physics = useRapier();
@@ -78,27 +124,15 @@ export function ZombieSystem({ level }: { level?: ParsedBlenderLevel }) {
     }
     if (game.mode !== 'PLAYING') return;
     const delta = Math.min(frameDelta, 0.1);
+    if (!advanceGrapple(delta)) return;
     const { playerPosition, zombies } = runtimeState;
     const inSafeRoom = isPositionInSafeRoom(playerPosition.x, playerPosition.z);
     for (const id of ZOMBIE_IDS) {
       const zombie = zombies[id];
-      if (!zombie.spawned || zombie.hp <= 0) continue;
-      const previous = zombie.state;
-      const distance = Math.hypot(zombie.position.x - playerPosition.x, zombie.position.z - playerPosition.z);
-      const hasLineOfSight = !inSafeRoom && distance <= 1.15 && hasZombieLineOfSight(physics, zombie.position, playerPosition);
-      const cache = caches.current[id];
-      if (previous !== 'CHASE' || inSafeRoom) cache.remaining = 0;
-      const path = previous === 'CHASE' && !inSafeRoom
-        ? updatePath(cache, navigation.current, zombie, playerPosition, delta) : [];
-      const damage = stepZombieAI(zombie, { delta, playerPosition, flags: game.flags, path, hasLineOfSight });
-      if (!game.zombies[id].awake && zombie.awake) game.syncZombieSnapshot(id, { awake: true });
-      if (previous !== 'CHASE' && zombie.state === 'CHASE' && (previous === 'IDLE' || previous === 'RISING')) {
-        audioManager.playZombieGroan(zombie.position);
-      }
+      const damage = stepAgent(zombie, caches.current[id], delta, navigation.current, physics, inSafeRoom);
       if (damage <= 0) continue;
-      game.applyDamage(damage);
-      audioManager.playSfx('playerHurt');
-      if (useGameStore.getState().mode === 'GAMEOVER') break;
+      if (!hurtPlayer(damage)) break;
+      triggerGrapple(runtimeState.grapple, zombie.id);
     }
   }, -2);
 

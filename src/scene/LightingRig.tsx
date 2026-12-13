@@ -31,7 +31,10 @@ function Flashlight() {
     if (!spot || !cone) return;
     const { playerPosition: { x, y, z }, yaw, pitch, flashlightOn } = runtimeState;
     const { direction, target, nose, up } = vectors;
-    direction.set(-Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), -Math.cos(yaw) * Math.cos(pitch));
+    const { breathPhase, headBob } = runtimeState;
+    const beamYaw = yaw - headBob.flashlightBobX + 0.002 * Math.sin(breathPhase);
+    const beamPitch = pitch + headBob.flashlightBobY + 0.004 * Math.cos(breathPhase);
+    direction.set(-Math.sin(beamYaw) * Math.cos(beamPitch), Math.sin(beamPitch), -Math.cos(beamYaw) * Math.cos(beamPitch));
     nose.set(x + Math.cos(yaw) * 0.31, y + 0.4, z - Math.sin(yaw) * 0.31).addScaledVector(direction, 0.25);
     const blend = 1 - Math.exp(-19 * delta);
     spot.position.lerp(nose, blend);

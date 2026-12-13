@@ -7,7 +7,7 @@ import type { HitZone, WeaponId } from '../config/combat';
 import { SHOT_SURFACES_NAME } from '../config/level';
 import { ZOMBIES, ZOMBIE_IDS } from '../config/zombies';
 import type { ZombieId } from '../config/zombies';
-import { applyShotRecoil, spawnBulletDecal, spawnImpactBurst } from '../engine/combatFxPool';
+import { applyShotRecoil, spawnBulletDecal, spawnImpactBurst, spawnShellCasing } from '../engine/combatFxPool';
 import type { BulletDecal } from '../engine/combatFxPool';
 import { runtimeState } from '../engine/runtimeState';
 import { applyZombieDamage, computeShotImpact } from '../engine/zombieCombat';
@@ -34,6 +34,7 @@ export function isDecalSurfaceAttached(decal: BulletDecal, scene: ShotScene['sce
   if (!owner) return true;
   let surface: Object3D | null = owner;
   while (surface) {
+    if (surface.userData.doorMoved === true) return false;
     if (surface === scene) return true;
     surface = surface.parent;
   }
@@ -144,19 +145,33 @@ function applyPelletHits(hits: readonly Intersection[], weaponId: WeaponId, isFo
   }
 }
 
+function playEmptyMagazine(nowMs: number): void {
+  audioManager.playSfx('dryFire');
+  if (nowMs - runtimeState.lastEmptyToastMs < 2500) return;
+  runtimeState.lastEmptyToastMs = nowMs;
+  useGameStore.getState().showToast('弹匣已空，按 R 装填');
+}
+
+function recordHitMarker(hit: Intersection | undefined, nowMs: number): void {
+  if (!hit) {
+    runtimeState.lastHitMarker = null;
+    return;
+  }
+  const { x, y, z } = hit.point;
+  runtimeState.lastHitMarker = { x, y, z, atMs: nowMs, hitZone: shotHitZone(hit.object) };
+}
+
 export function fireWhiteboxShot(
   ray: ReturnType<typeof createShotRay>, state: ShotScene,
   aim = { focused: runtimeState.isFocused, spread: runtimeState.crosshairRadiusPx },
 ): void {
   if (runtimeState.fireCooldownRemaining > 0 || runtimeState.reloadCooldownRemaining > 0) return;
-  if (!useInventoryStore.getState().consumeShotFromEquipped()) {
-    audioManager.playSfx('dryFire');
-    return;
-  }
+  const nowMs = performance.now();
+  if (!useInventoryStore.getState().consumeShotFromEquipped()) return playEmptyMagazine(nowMs);
 
   const { equippedWeapon, recordShot } = useGameStore.getState();
   const pistol = equippedWeapon === 'wpn_pistol';
-  const nowMs = performance.now();
+  spawnShellCasing(runtimeState.shellCasings, runtimeState.muzzlePosition, runtimeState.yaw, equippedWeapon);
   runtimeState.fireCooldownRemaining = WEAPONS[equippedWeapon].fireIntervalSec;
   audioManager.playSfx(pistol ? 'pistolShot' : 'shotgunBlast');
   Object.assign(runtimeState.muzzleFlash, {
@@ -167,12 +182,6 @@ export function fireWhiteboxShot(
   const hits = castPellets(ray, state, equippedWeapon, aim.spread, nowMs);
   const target = hits.find(({ object }) => shotHitZone(object));
   if (target) applyPelletHits(hits, equippedWeapon, aim.focused);
-  const hit = target ?? hits[0];
-  if (hit) {
-    const { x, y, z } = hit.point;
-    runtimeState.lastHitMarker = { x, y, z, atMs: nowMs, hitZone: shotHitZone(hit.object) };
-  } else {
-    runtimeState.lastHitMarker = null;
-  }
+  recordHitMarker(target ?? hits[0], nowMs);
   recordShot(target !== undefined);
 }

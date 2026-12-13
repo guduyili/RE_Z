@@ -1,6 +1,7 @@
 import type { RootState } from '@react-three/fiber';
 import type { RapierRigidBody, useRapier } from '@react-three/rapier';
 import { MathUtils, Vector3 } from 'three';
+import { GRAPPLE_SECONDS } from '../engine/immersion';
 import { runtimeState } from '../engine/runtimeState';
 
 type PhysicsContext = Pick<ReturnType<typeof useRapier>, 'world' | 'rapier'>;
@@ -28,6 +29,10 @@ function setCameraLook(rig: CameraRig, camera: RootState['camera'], yaw: number,
   const lookPitch = pitch + recoilPitch + Math.sin(nowMs * 0.071) * shake;
   rig.lookAt.set(-Math.sin(lookYaw) * Math.cos(lookPitch), Math.sin(lookPitch), -Math.cos(lookYaw) * Math.cos(lookPitch));
   camera.lookAt(rig.lookAt.add(camera.position));
+  const { headBob, grapple } = runtimeState;
+  const elapsed = GRAPPLE_SECONDS - grapple.remaining;
+  const tremor = grapple.active ? 0.033 * Math.sin(elapsed * 44) * Math.exp(-elapsed * 4) : 0;
+  camera.rotateZ(headBob.roll + tremor);
 }
 
 export function updateShoulderCamera(
@@ -45,7 +50,8 @@ export function updateShoulderCamera(
   right.set(Math.cos(yaw), 0, -Math.sin(yaw));
   rig.aimBlend = MathUtils.damp(rig.aimBlend, Number(isAiming), 12, delta);
   const aim = rig.aimBlend;
-  shoulder.set(x, y + 0.52, z).addScaledVector(right, 0.14);
+  const { headBob, grapple } = runtimeState;
+  shoulder.set(x, y + 0.52 + headBob.offsetY, z).addScaledVector(right, 0.14 + headBob.offsetX);
   arm.copy(forward).multiplyScalar(-MathUtils.lerp(2.2, 1.25, aim))
     .addScaledVector(right, MathUtils.lerp(0.52, 0.31, aim));
   arm.y += MathUtils.lerp(0.22, 0.06, aim);
@@ -59,7 +65,7 @@ export function updateShoulderCamera(
   camera.position.copy(shoulder).addScaledVector(arm, rig.armLength);
   setCameraLook(rig, camera, yaw, pitch, performance.now());
   if ('fov' in camera) {
-    const fov = MathUtils.lerp(61, 48, aim);
+    const fov = MathUtils.lerp(61, 48, aim) - 3 * grapple.remaining / GRAPPLE_SECONDS;
     if (Math.abs(fov - camera.fov) > 0.015) {
       camera.fov = fov;
       camera.updateProjectionMatrix();

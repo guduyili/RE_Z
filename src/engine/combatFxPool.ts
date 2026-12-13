@@ -1,7 +1,9 @@
 import type { WeaponId } from '../config/combat';
+import { assertDelta, assertEjection } from '../schemas/immersion';
 
 export const MAX_BULLET_DECALS = 32;
 export const MAX_IMPACT_PARTICLES = 36;
+export const MAX_SHELL_CASINGS = 8;
 export const IMPACT_LIFETIME_SEC = 0.42;
 export const SHOVE_ANIMATION_SEC = 0.28;
 
@@ -31,7 +33,17 @@ export interface BulletDecal {
   createdAtMs: number;
 }
 
-export type ImpactKind = 'blood' | 'spark';
+export type ImpactKind = 'blood' | 'spark' | 'arc';
+
+interface ShellCasing {
+  active: boolean;
+  weaponId: WeaponId;
+  position: Position;
+  velocity: Position;
+  age: number;
+  rotation: number;
+  spin: number;
+}
 
 interface ImpactParticle {
   active: boolean;
@@ -77,6 +89,55 @@ export function createImpactParticlePool(): RingPool<ImpactParticle> {
       active: false, kind: 'spark', position: position(), velocity: position(), age: 0, size: 0, shade: 0, createdAtMs: 0,
     })),
   };
+}
+
+export function createShellCasingPool(): RingPool<ShellCasing> {
+  return {
+    next: 0,
+    entries: Array.from({ length: MAX_SHELL_CASINGS }, () => ({
+      active: false, weaponId: 'wpn_pistol', position: position(), velocity: position(), age: 0, rotation: 0, spin: 0,
+    })),
+  };
+}
+
+export function spawnShellCasing(pool: RingPool<ShellCasing>, muzzle: Position, yaw: number, weaponId: WeaponId): void {
+  assertEjection(muzzle, yaw, weaponId);
+  const casing = pool.entries[pool.next++ % MAX_SHELL_CASINGS];
+  if (!casing) return;
+  const back = weaponId === 'wpn_pistol' ? 0.15 : 0.48;
+  const sin = Math.sin(yaw);
+  const cos = Math.cos(yaw);
+  const speed = 0.85 + Math.random() * 0.45;
+  casing.active = true;
+  casing.age = 0;
+  casing.rotation = yaw;
+  casing.spin = 15 + Math.random() * 10;
+  casing.weaponId = weaponId;
+  casing.position.x = muzzle.x + cos * 0.04 + sin * back;
+  casing.position.y = muzzle.y;
+  casing.position.z = muzzle.z - sin * 0.04 + cos * back;
+  casing.velocity.x = cos * speed + sin * 0.32;
+  casing.velocity.y = 1.45 + Math.random() * 0.45;
+  casing.velocity.z = -sin * speed + cos * 0.32;
+}
+
+export function stepShellCasings(pool: RingPool<ShellCasing>, delta: number): void {
+  assertDelta(delta);
+  if (delta === 0) return;
+  for (const casing of pool.entries) {
+    if (!casing.active) continue;
+    casing.age += delta;
+    if (casing.age >= 0.7 - 1e-9) {
+      casing.active = false;
+      continue;
+    }
+    const { position, velocity } = casing;
+    position.x += velocity.x * delta;
+    position.y += (velocity.y - 4.905 * delta) * delta;
+    position.z += velocity.z * delta;
+    velocity.y -= 9.81 * delta;
+    casing.rotation += casing.spin * delta;
+  }
 }
 
 export function createCombatFeedback(): CombatFeedback {
@@ -132,6 +193,7 @@ export function spawnImpactBurst(
   const unitNormal = position();
   normalize(unitNormal, normal);
   const blood = kind === 'blood';
+  const offset = kind === 'arc' ? 0 : DECAL_OFFSET;
   const limit = Math.min(MAX_IMPACT_PARTICLES, Math.floor(count));
   for (let index = 0; index < limit; index++) {
     const slot = pool.entries[pool.next % MAX_IMPACT_PARTICLES];
@@ -143,9 +205,9 @@ export function spawnImpactBurst(
     slot.age = 0;
     slot.size = blood ? 0.055 + Math.random() * 0.055 : 0.014 + Math.random() * 0.023;
     slot.shade = Math.random();
-    slot.position.x = point.x + unitNormal.x * DECAL_OFFSET;
-    slot.position.y = point.y + unitNormal.y * DECAL_OFFSET;
-    slot.position.z = point.z + unitNormal.z * DECAL_OFFSET;
+    slot.position.x = point.x + unitNormal.x * offset;
+    slot.position.y = point.y + unitNormal.y * offset;
+    slot.position.z = point.z + unitNormal.z * offset;
     launchParticle(slot.velocity, unitNormal, (blood ? 0.75 : 1.45) + Math.random() * 2);
   }
 }

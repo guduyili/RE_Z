@@ -90,6 +90,7 @@ function MovingPanel({ id, open, label, size, color, steel }: {
     const { rotationY, offsetX, offsetY } = getDoorTransform(id, progress);
     pivot.current.position.set(edge + offsetX, offsetY, 0);
     pivot.current.rotation.y = rotationY;
+    if (progress > 0.01 || progress === 0) pivot.current.userData.doorMoved = progress > 0;
     applied.current = doorProgress[id] = progress;
   });
   return (

@@ -5,12 +5,14 @@ import { beforeAll, beforeEach, expect, it, vi } from 'vitest';
 import { COLLISION } from '../../config/combat';
 import { DOORS, findRoomAt, getDoorPanel, LEVEL_BOXES, PROPS, SHOT_SURFACES_NAME } from '../../config/level';
 import type { Vec3 } from '../../config/level';
+import { triggerGrapple } from '../../engine/immersion';
 import { runtimeState } from '../../engine/runtimeState';
 import { useGameStore } from '../../store/useGameStore';
 import { useInventoryStore } from '../../store/useInventoryStore';
 import { createCameraRig, updateShoulderCamera } from '../playerCamera';
 import { getWhiteboxInteraction, isDoorOpen } from '../whiteboxInteractions';
-import { createShotRay, fireWhiteboxShot } from '../whiteboxShooting';
+import { createShotRay, fireWhiteboxShot, isDecalSurfaceAttached } from '../whiteboxShooting';
+import { performEmergencyShove } from '../zombieActions';
 import { ZOMBIE_SHOT_SURFACES } from '../zombieRig';
 
 beforeAll(async () => {
@@ -125,6 +127,10 @@ it('writes world-space normals and decals on rotated surfaces while tracing from
     const decal = runtimeState.bulletDecals.entries.find(({ active }) => active);
     const visual = runtimeState.tracers.find(({ durationMs }) => durationMs > 0);
     expect(shot.raycaster.ray.origin.toArray()).toEqual(camera.position.toArray());
+    if (!decal) throw new Error('命中后没有弹孔，预期 1 个');
+    expect(isDecalSurfaceAttached(decal, scene)).toBe(true);
+    surfaces.userData.doorMoved = true;
+    expect(isDecalSurfaceAttached(decal, scene)).toBe(false);
     expect(decal?.normal.x).toBeCloseTo(Math.SQRT1_2);
     expect(decal?.normal.z).toBeCloseTo(Math.SQRT1_2);
     expect(decal?.position.x).toBeCloseTo(0.008 * Math.SQRT1_2, 5);
@@ -264,6 +270,13 @@ it('requires a fuse from the backpack, consumes it, and restores power once', ()
   useInventoryStore.getState().pickupItem('key_fuse', 1);
   getWhiteboxInteraction()?.perform?.();
   expect(useGameStore.getState().flags).toMatchObject({ powerRestored: true, r02LightExploded: true });
+  const arcs = runtimeState.impactParticles.entries.filter(({ active }) => active);
+  expect(arcs).toHaveLength(16);
+  for (const arc of arcs) {
+    expect(arc).toMatchObject({ kind: 'arc', position: { x: -6.5, z: -3.6 } });
+    expect(arc.position.y).toBe(2.75);
+    expect(arc.velocity.y).toBeLessThan(0);
+  }
   expect(useInventoryStore.getState().items.some(({ itemId }) => itemId === 'key_fuse')).toBe(false);
 });
 
@@ -343,6 +356,50 @@ it('R02 插销门阻挡胶囊，内侧解锁后不用等待动画即可穿过门
     expect(runtimeState.doorProgress[latch.id]).toBe(0);
     world.removeCollider(obstacle, true);
     expect(walkTo(world, player, -4.5, -1.83)).toBe(true);
+  } finally {
+    world.free();
+  }
+});
+
+it('throttles empty magazine feedback for 2.5s and ejects only on successful shots', () => {
+  const scene = new Scene();
+  const camera = new PerspectiveCamera();
+  const ray = createShotRay();
+  const fire = () => {
+    runtimeState.fireCooldownRemaining = 0;
+    fireWhiteboxShot(ray, { scene, camera, size: { width: 800, height: 800, top: 0, left: 0 } });
+  };
+  const clock = vi.spyOn(performance, 'now').mockReturnValue(0);
+  try {
+    for (let i = 0; i < 6; i++) fire();
+    fire();
+    const { toastId, toastMessage } = useGameStore.getState();
+    expect(toastMessage).toBe('弹匣已空，按 R 装填');
+    clock.mockReturnValue(2499);
+    fire();
+    expect(useGameStore.getState().toastId).toBe(toastId);
+    clock.mockReturnValue(2500);
+    fire();
+    expect(useGameStore.getState().toastId).toBeGreaterThan(toastId);
+    expect(runtimeState.shellCasings.entries.filter(({ active }) => active)).toHaveLength(6);
+  } finally {
+    clock.mockRestore();
+  }
+});
+
+it('lets a cooling-down shove repel the actual grappler behind the player', () => {
+  const world = new Rapier.World({ x: 0, y: 0, z: 0 });
+  try {
+    const zombie = runtimeState.zombies.zombie_a;
+    Object.assign(runtimeState.playerPosition, { x: -6.5, z: -2.1 });
+    runtimeState.yaw = 0;
+    runtimeState.shoveCooldownRemaining = 3;
+    triggerGrapple(runtimeState.grapple, zombie.id);
+    expect(performEmergencyShove({ world, rapier: Rapier })).toEqual(['zombie_a']);
+    expect(runtimeState.grapple.active).toBe(false);
+    expect(zombie.state).toBe('HIT_STAGGER');
+    expect(zombie.position.z).toBeCloseTo(0);
+    expect(performEmergencyShove({ world, rapier: Rapier })).toEqual([]);
   } finally {
     world.free();
   }

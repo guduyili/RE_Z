@@ -2,6 +2,7 @@ import { audioManager } from '../audio/AudioManager';
 import { DOCUMENTS } from '../config/documents';
 import { DOORS, PROPS, SAFE_CONTENTS_R03 } from '../config/level';
 import type { DoorId, Prop, RoomId, Vec3 } from '../config/level';
+import { spawnImpactBurst } from '../engine/combatFxPool';
 import { runtimeState } from '../engine/runtimeState';
 import type { GameFlags } from '../schemas/game';
 import { useGameStore } from '../store/useGameStore';
@@ -39,6 +40,10 @@ function installFuse(): void {
     return;
   }
   game.restorePower();
+  spawnImpactBurst(runtimeState.impactParticles, {
+    point: { x: -6.5, y: 2.75, z: -3.6 }, normal: { x: 0, y: -1, z: 0 },
+    nowMs: performance.now(), kind: 'arc', count: 16,
+  });
   audioManager.playSfx('powerRestoreShatter');
   game.showToast('电力已恢复，R02 走廊传来灯管炸裂声！');
 }

@@ -2,6 +2,7 @@ import { expect, it } from 'vitest';
 import { synthesizeAudio } from '../audioSynth';
 
 const cues = [
+  'footstepConcrete', 'footstepWood', 'heartbeat',
   'safeRoomPiano', 'coldAmbience', 'walkieStatic', 'pistolShot', 'shotgunBlast', 'reloadClick', 'dryFire',
   'shoveWhoosh', 'keypadBeep', 'keypadError', 'safeUnlock', 'powerRestoreShatter', 'pickupChime',
   'craftMix', 'doorUnlock', 'saveChime', 'zombieGroan', 'zombieHit', 'zombieKneel', 'zombieDeath', 'playerHurt',

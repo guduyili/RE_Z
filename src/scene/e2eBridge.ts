@@ -6,6 +6,7 @@ import type { DoorId } from '../config/level';
 import { findRoomAt, PLAYER_SPAWN } from '../config/level';
 import { mapZombies } from '../config/zombies';
 import type { ZombieId } from '../config/zombies';
+import { triggerGrapple } from '../engine/immersion';
 import { runtimeState } from '../engine/runtimeState';
 import { useGameStore } from '../store/useGameStore';
 import { useInventoryStore } from '../store/useInventoryStore';
@@ -50,6 +51,16 @@ function getCombatFx() {
   };
 }
 
+function getImmersionState() {
+  const { grapple, headBob, shellCasings } = runtimeState;
+  const pulse = document.querySelector<HTMLElement>('[data-testid="hud-danger-pulse"]');
+  return {
+    grappleActive: grapple.active, headBobPhase: headBob.phase,
+    activeShellCasings: shellCasings.entries.filter(({ active }) => active).length,
+    dangerPulseVisible: !!pulse && !pulse.hidden && Number(pulse.style.opacity) > 0,
+  };
+}
+
 function getZombies() {
   return mapZombies((id) => {
     const { hp, spawned, awake, position, state, blockingRadius } = runtimeState.zombies[id];
@@ -77,6 +88,7 @@ function inspectLighting({ scene, gl }: RenderScene) {
   return {
     nativeToneMapping: gl.toneMapping === NoToneMapping ? 'disabled' : gl.toneMapping === ACESFilmicToneMapping ? 'aces' : 'other',
     pointLights, shadowLights, flashlightCookie, hasEnvironment: scene.environment !== null,
+    hasBlenderLevel: !!scene.getObjectByName('NAV_WALKABLE'),
     r05Intensity: r05?.intensity, r02Intensity: r02?.intensity,
   };
 }
@@ -87,6 +99,8 @@ interface E2EBridge {
   getSnapshot: typeof getSnapshot;
   getZombies: typeof getZombies;
   getCombatFx: typeof getCombatFx;
+  getImmersionState: typeof getImmersionState;
+  triggerTestGrapple(id: ZombieId): void;
   getDoors: typeof getDoors;
   getPerfStats(): typeof runtimeState.perfStats;
   triggerTestDamage(amount: number): void;
@@ -140,6 +154,10 @@ export function mountE2EBridge(
     getSnapshot,
     getZombies,
     getCombatFx,
+    getImmersionState,
+    triggerTestGrapple(id) {
+      if (useGameStore.getState().mode === 'PLAYING') triggerGrapple(runtimeState.grapple, id);
+    },
     getDoors,
     getPerfStats: () => ({ ...runtimeState.perfStats }),
     triggerTestDamage: (amount) => useGameStore.getState().applyDamage(amount),

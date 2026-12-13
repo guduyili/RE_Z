@@ -8,6 +8,10 @@ type AmbienceCue = 'coldAmbience' | 'safeRoomPiano';
 type SpatialCue = 'walkieStatic' | 'zombieGroan';
 type SfxCue = Exclude<AudioCue, AmbienceCue | SpatialCue>;
 
+const cueVolumes: Partial<Record<AudioCue, number>> = {
+  footstepConcrete: 0.32, footstepWood: 0.27, heartbeat: 0.45,
+};
+
 interface LoopTrack {
   howl: Howl;
   id: number;
@@ -91,7 +95,8 @@ class AudioManager {
     const existing = this.sounds.get(cue);
     if (existing) return existing;
     try {
-      const howl = new Howl({ src: [synthesizeAudio(cue)], format: ['wav'], loop, volume: loop ? 0 : 0.56 });
+      const volume = loop ? 0 : cueVolumes[cue] ?? 0.56;
+      const howl = new Howl({ src: [synthesizeAudio(cue)], format: ['wav'], loop, volume });
       this.sounds.set(cue, howl);
       return howl;
     } catch {

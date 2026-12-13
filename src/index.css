@@ -159,6 +159,27 @@ body,
 .inventory-item[data-category="consumable"] { border-color: #7e9d6f; background: #314039; }
 
 .game-hud { z-index: 1; pointer-events: none; }
+.hud-danger-pulse {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  background: radial-gradient(ellipse at center, transparent 45%, #4b030973 72%, #760812 100%);
+}
+.hud-grapple {
+  position: absolute;
+  top: 38%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  padding: 0.6rem 1rem;
+  white-space: nowrap;
+  background: linear-gradient(90deg, #26060744, #30090bea 16% 84%, #26060744);
+  color: #ffe3d3;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-shadow: 0 1px 3px #000;
+}
+.hud-grapple .hud-meter { margin-top: 0.45rem; height: 3px; background: #713132; }
+.hud-grapple .hud-meter span { transform: scaleX(var(--remaining, 1)); background: #ff997e; }
 .hud-damage-flash {
   position: absolute;
   inset: 0;

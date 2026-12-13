@@ -1,5 +1,6 @@
 import { afterEach, expect, it, vi } from 'vitest';
 import {
+  createShellCasingPool, spawnShellCasing, stepShellCasings,
   applyHurtImpulse, applyShotRecoil, createBulletDecalPool, createCombatFeedback, createImpactParticlePool,
   decayCombatFeedback, MAX_BULLET_DECALS, MAX_IMPACT_PARTICLES, spawnBulletDecal, spawnImpactBurst, stepImpactParticles,
 } from '../combatFxPool';
@@ -102,4 +103,44 @@ it('resets every transient combat field without shrinking the fixed pools', () =
   expect(runtimeState.tracers.every(({ durationMs }) => durationMs === 0)).toBe(true);
   expect(runtimeState.bulletDecals.entries.every(({ active }) => !active)).toBe(true);
   expect(runtimeState.impactParticles.entries.every(({ active }) => !active)).toBe(true);
+});
+
+it('reuses eight casing slots and ejects to the local right above the gun', () => {
+  const pool = createShellCasingPool();
+  const first = pool.entries[0];
+  for (let i = 0; i < 8; i++) spawnShellCasing(pool, point, 0, 'wpn_pistol');
+  expect(pool.entries.filter(({ active }) => active)).toHaveLength(8);
+  expect(first?.position.x).toBeGreaterThan(point.x);
+  expect(first?.velocity.x).toBeGreaterThan(0);
+  spawnShellCasing(pool, point, Math.PI / 2, 'wpn_shotgun');
+  expect(pool.entries[0]).toBe(first);
+  expect(first).toMatchObject({ active: true, weaponId: 'wpn_shotgun', age: 0 });
+  expect(first?.velocity.z).toBeLessThan(0);
+  expect(pool.entries[1]?.weaponId).toBe('wpn_pistol');
+});
+
+it('spins, falls and expires after 0.7 seconds of simulation', () => {
+  const pool = createShellCasingPool();
+  spawnShellCasing(pool, point, 0, 'wpn_pistol');
+  const slot = pool.entries[0];
+  if (!slot) throw new Error('缺少抛壳槽位，预期至少 1 个');
+  const initial = slot.rotation;
+  stepShellCasings(pool, 0.1);
+  expect(slot.rotation).not.toBe(initial);
+  expect(slot.position.y).toBeGreaterThan(point.y);
+  stepShellCasings(pool, 0.59);
+  expect(slot.position.y).toBeLessThan(point.y);
+  expect(slot.active).toBe(true);
+  stepShellCasings(pool, 0.01);
+  expect(slot.active).toBe(false);
+});
+
+it('rejects invalid ejection coordinates and frame deltas without losing a pool slot', () => {
+  const pool = createShellCasingPool();
+  expect(() => spawnShellCasing(pool, { ...point, y: NaN }, 0, 'wpn_pistol')).toThrow(/NaN/);
+  expect(() => spawnShellCasing(pool, point, Infinity, 'wpn_shotgun')).toThrow(/Infinity/);
+  expect(pool.next).toBe(0);
+  spawnShellCasing(pool, point, 0, 'wpn_pistol');
+  expect(() => stepShellCasings(pool, NaN)).toThrow(/NaN/);
+  expect(pool.entries[0]?.age).toBe(0);
 });

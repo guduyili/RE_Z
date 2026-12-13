@@ -3,6 +3,7 @@ import { audioManager } from '../audio/AudioManager';
 import { EMERGENCY_SHOVE, WEAPONS } from '../config/combat';
 import { ITEMS } from '../config/items';
 import { ROOMS } from '../config/level';
+import { GRAPPLE_SECONDS } from '../engine/immersion';
 import { runtimeState } from '../engine/runtimeState';
 import { requestGamePointerLock } from '../scene/pointerLock';
 import { getWhiteboxInteraction } from '../scene/whiteboxInteractions';
@@ -14,6 +15,34 @@ function drawDamageFlash(element: HTMLDivElement | null, pulse: number): void {
   if (!element) return;
   const opacity = String(Math.round(pulse * 1_000) / 1_000);
   if (element.style.opacity !== opacity) element.style.opacity = opacity;
+}
+
+function drawGrapple(prompt: HTMLDivElement | null): void {
+  if (!prompt) return;
+  const { grapple } = runtimeState;
+  const hide = !grapple.active || useGameStore.getState().mode !== 'PLAYING';
+  if (prompt.hidden !== hide) prompt.hidden = hide;
+  if (!hide) prompt.style.setProperty('--remaining', String(grapple.remaining / GRAPPLE_SECONDS));
+}
+
+function drawDanger(pulse: HTMLDivElement | null, now: number): void {
+  if (!pulse) return;
+  const { mode, healthStatus } = useGameStore.getState();
+  const hidePulse = mode !== 'PLAYING' || healthStatus !== 'DANGER';
+  if (pulse.hidden !== hidePulse) pulse.hidden = hidePulse;
+  if (hidePulse) {
+    runtimeState.lastHeartbeatMs = -Infinity;
+    drawDamageFlash(pulse, 0);
+    return;
+  }
+  if (now - runtimeState.lastHeartbeatMs >= 1050) {
+    runtimeState.lastHeartbeatMs = now;
+    audioManager.playSfx('heartbeat');
+  }
+  const age = now - runtimeState.lastHeartbeatMs;
+  const first = Math.exp(-age / 210);
+  const second = age < 210 ? 0 : Math.exp(-(age - 210) / 145);
+  drawDamageFlash(pulse, 0.22 + 0.55 * first + 0.33 * second);
 }
 
 interface HitMarkerDisplay {
@@ -56,7 +85,7 @@ function drawCrosshair(element: HTMLDivElement | null, needsLock: boolean): void
 }
 
 function drawShoveCooldown(meter: HTMLSpanElement | null, label: HTMLSpanElement | null): void {
-  const { shoveCooldownRemaining } = runtimeState;
+  const shoveCooldownRemaining = runtimeState.grapple.active ? 0 : runtimeState.shoveCooldownRemaining;
   const progress = 1 - shoveCooldownRemaining / EMERGENCY_SHOVE.cooldownSec;
   if (meter) meter.style.transform = `scaleX(${progress})`;
   if (!label) return;
@@ -74,6 +103,8 @@ function useRuntimeHud(scheme: ReturnType<typeof selectEffectiveControlScheme>) 
   const interaction = useRef<HTMLDivElement>(null);
   const reload = useRef<HTMLSpanElement>(null);
   const damageFlash = useRef<HTMLDivElement>(null);
+  const grapple = useRef<HTMLDivElement>(null);
+  const danger = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     let frame = 0;
@@ -83,6 +114,8 @@ function useRuntimeHud(scheme: ReturnType<typeof selectEffectiveControlScheme>) 
       const { reloadCooldownRemaining, pointerLockNeedsClick, playerHurtFlash } = runtimeState;
       drawHitMarker(hitMarker.current, hitDisplay);
       drawDamageFlash(damageFlash.current, playerHurtFlash);
+      drawGrapple(grapple.current);
+      drawDanger(danger.current, now);
       drawCrosshair(crosshair.current, needsLock);
       drawShoveCooldown(cooldown.current, cooldownText.current);
       if (reload.current) reload.current.hidden = reloadCooldownRemaining === 0;
@@ -100,7 +133,7 @@ function useRuntimeHud(scheme: ReturnType<typeof selectEffectiveControlScheme>) 
     return () => cancelAnimationFrame(frame);
   }, [needsLock, scheme]);
 
-  return { hitMarker, crosshair, cooldown, cooldownText, lockPrompt, interaction, reload, damageFlash };
+  return { hitMarker, crosshair, cooldown, cooldownText, lockPrompt, interaction, reload, damageFlash, grapple, danger };
 }
 
 function Reticle({ refs }: { refs: ReturnType<typeof useRuntimeHud> }) {
@@ -207,7 +240,12 @@ export function HudOverlay() {
   return (
     <>
       <div className="game-hud">
+        <div className="hud-danger-pulse" data-testid="hud-danger-pulse" ref={refs.danger} aria-hidden="true" hidden />
         <div className="hud-damage-flash" data-testid="hud-damage-flash" ref={refs.damageFlash} aria-hidden="true" />
+        <div className="hud-grapple" data-testid="hud-grapple-prompt" ref={refs.grapple} hidden>
+          {scheme === 'touch' ? '按推击挣脱！' : '按 V / Space 推击挣脱！'}
+          <div className="hud-meter" aria-hidden="true"><span /></div>
+        </div>
         {playing && <PlayingHud refs={refs} scheme={scheme} />}
       </div>
       <HudToast />

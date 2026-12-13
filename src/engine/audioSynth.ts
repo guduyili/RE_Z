@@ -44,6 +44,18 @@ function impact(time: number, noise: number, duration: number, weight: number): 
 }
 
 const sounds = {
+  footstepConcrete: [0.16, (t, n) => (
+    (0.52 * tone(87 - 105 * t, t) + 0.17 * n) * burst(t, 31)
+    + (0.19 * n + 0.13 * tone(385 + 980 * t, t)) * burst(t - 0.052, 39)
+  )],
+  footstepWood: [0.16, (t, n) => (
+    (0.42 * tone(151, t) + 0.21 * tone(276, t) + 0.08 * n) * burst(t, 34)
+    + impact(t - 0.038, n, 77, 232) * 0.14
+  )],
+  heartbeat: [0.52, (t) => (
+    (0.85 * tone(62 - 45 * t, t) + 0.19 * tone(112, t)) * burst(t, 18)
+    + 0.68 * tone(76 - 42 * (t - 0.21), t - 0.21) * burst(t - 0.21, 21)
+  )],
   safeRoomPiano: [pianoDuration, safeRoomPiano],
   coldAmbience: [4, (t, n) => (
     0.23 * tone(49, t) + 0.09 * tone(98, t) + 0.07 * tone(53, t) + 0.036 * n

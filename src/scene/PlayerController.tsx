@@ -9,6 +9,7 @@ import type { Group } from 'three';
 import { audioManager } from '../audio/AudioManager';
 import { ALLOW_HIP_FIRE, COLLISION } from '../config/combat';
 import { findRoomAt, PLAYER_SPAWN, ROOMS, WALKIE_R02 } from '../config/level';
+import { stepHeadBob } from '../engine/immersion';
 import { getMovement, updateFocus } from '../engine/playerMotion';
 import { runtimeState } from '../engine/runtimeState';
 import { useGameStore } from '../store/useGameStore';
@@ -48,6 +49,14 @@ function updatePlayerPose(player: RapierRigidBody, playing: boolean): void {
   if (!room || room === runtimeState.currentRoomId) return;
   runtimeState.currentRoomId = room;
   useGameStore.getState().setCurrentRoom(room);
+}
+
+function updateStride(delta: number): void {
+  const { horizontalSpeed, isSprinting, isAiming, currentRoomId, headBob } = runtimeState;
+  const { healthStatus } = useGameStore.getState();
+  stepHeadBob(headBob, { horizontalSpeed, isSprinting, isAiming, healthStatus, delta });
+  runtimeState.breathPhase = (runtimeState.breathPhase + delta * 1.55) % (Math.PI * 2);
+  if (headBob.stepTriggered) audioManager.playSfx(currentRoomId === 'R04' ? 'footstepWood' : 'footstepConcrete');
 }
 
 function updateSpatialAudio(): void {
@@ -111,8 +120,9 @@ function useCharacterMovement(
     const movement = getMovement(right, forward, active && (isSprintHeld(input) || virtual.sprint),
       active && isAimActive(input), healthStatus, runtimeState.yaw);
     runtimeState.isSprinting = movement.sprinting;
+    const speed = devTuning.moveMultiplier * (runtimeState.grapple.active ? 0.35 : 1);
     body.setLinvel({
-      x: movement.x * devTuning.moveMultiplier, y: body.linvel().y, z: movement.z * devTuning.moveMultiplier,
+      x: movement.x * speed, y: body.linvel().y, z: movement.z * speed,
     }, true);
   });
 }
@@ -153,7 +163,10 @@ function updateCombatInput(input: PlayerInput, active: boolean, playing: boolean
     applyFrameLook(input, step);
     updateFocus(step, input.lookTravel / Math.max(delta, 0.001));
   }
-  if (playing) updateCooldowns(step);
+  if (playing) {
+    updateCooldowns(step);
+    updateStride(step);
+  }
   if (active && runtimeState.virtualInput.reloadQueued) beginReload();
 }
 
@@ -181,6 +194,14 @@ function usePlayerFrame(
   const [shotRay] = useState(createShotRay);
   const resetSeen = useRef(runtimeState.resetCount);
   const hasCameraPose = useRef(false);
+
+  // Resolve input received inside the window before the AI ticks down its last frame.
+  useFrame(() => {
+    if (!runtimeState.grapple.active || !canControl()) return;
+    if (!input.shoveQueued && !runtimeState.virtualInput.shoveQueued) return;
+    performEmergencyShove(physics);
+    input.shoveQueued = runtimeState.virtualInput.shoveQueued = false;
+  }, -3);
 
   function syncVisualsAndFire(state: RootState, cameraDistance: number, active: boolean, step: number): void {
     if (silhouette.current) {

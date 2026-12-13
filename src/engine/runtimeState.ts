@@ -5,8 +5,9 @@ import type { DoorId, RoomId } from '../config/level';
 import { mapZombies } from '../config/zombies';
 import type { ZombieId } from '../config/zombies';
 import type { ZombieSnapshot } from '../schemas/game';
-import { createBulletDecalPool, createCombatFeedback, createImpactParticlePool } from './combatFxPool';
+import { createBulletDecalPool, createCombatFeedback, createImpactParticlePool, createShellCasingPool } from './combatFxPool';
 import type { CombatFeedback, Position } from './combatFxPool';
+import { createGrappleState, createHeadBobState } from './immersion';
 import { createZombieRuntime } from './zombieCombat';
 import type { ZombieRuntime } from './zombieCombat';
 
@@ -32,6 +33,12 @@ interface RuntimeState extends CombatFeedback {
   yaw: number;
   pitch: number;
   horizontalSpeed: number;
+  headBob: ReturnType<typeof createHeadBobState>;
+  grapple: ReturnType<typeof createGrappleState>;
+  breathPhase: number;
+  lastHeartbeatMs: number;
+  lastEmptyToastMs: number;
+  shellCasings: ReturnType<typeof createShellCasingPool>;
   isSprinting: boolean;
   isAiming: boolean;
   isFocused: boolean;
@@ -68,6 +75,8 @@ function initialRuntime(): RuntimeState {
     zombies: mapZombies((id) => createZombieRuntime(id)),
     lastPointerUnlockTime: -Infinity, pointerLockNeedsClick: false, lastHitMarker: null, resetCount: 0,
     ...createCombatFeedback(),
+    headBob: createHeadBobState(), grapple: createGrappleState(), breathPhase: 0,
+    lastHeartbeatMs: -Infinity, lastEmptyToastMs: -Infinity, shellCasings: createShellCasingPool(),
     muzzlePosition: { x: 0, y: 0, z: 0 },
     muzzleFlash: { active: false, atMs: 0, durationMs: 0, scale: 0, roll: 0 },
     tracers: Array.from({ length: WEAPONS.wpn_shotgun.pellets }, () => ({

@@ -12,8 +12,8 @@ async function start(page: Page) {
   });
   await page.goto('/');
   await page.getByRole('button', { name: '开始巡检' }).click();
-  await expect.poll(() => page.evaluate(() => window.__RE_Z_E2E__?.getLighting())).toMatchObject({
-    pointLights: 6, shadowLights: 1, hasEnvironment: true,
+  await expect.poll(() => page.evaluate(() => window.__RE_Z_E2E__?.getLighting()), { timeout: 20_000 }).toMatchObject({
+    pointLights: 6, shadowLights: 1, hasEnvironment: true, hasBlenderLevel: true,
   });
   return errors;
 }
@@ -53,14 +53,20 @@ for (const zone of ['head', 'legs', 'torso'] as const) {
       const bridge = window.__RE_Z_E2E__;
       bridge?.teleport(-6.5, 0.2, 0);
       const start = performance.now();
+      let shotFrame = -1;
+      let frame = 0;
       do {
         await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
-        if (bridge?.getZombies().zombie_a.hp === 120) bridge.aimAndShootZombie('zombie_a', part, true);
+        frame++;
+        if (bridge?.getZombies().zombie_a.hp === 120) {
+          bridge.aimAndShootZombie('zombie_a', part, true);
+          shotFrame = frame;
+        }
         const style = getComputedStyle(node);
         if (node.getBoundingClientRect().width && style.visibility === 'visible' && Number(style.opacity) > 0) {
           return node.getAttribute('data-zone');
         }
-      } while (performance.now() - start < 3000);
+      } while (performance.now() - start < 5000 || (shotFrame >= 0 && frame - shotFrame < 3));
       return null;
     }, zone);
     expect(seen).toBe(zone);
