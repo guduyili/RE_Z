@@ -37,7 +37,7 @@ npm run build
 
 ## 4. Codex Bridge 派发与自动探针约定
 
-- 在本仓库通过 `codex_dispatch` 派发后台编码任务时，默认显式传入 `model: "gpt-6.2-sol"`。
+- 在本仓库通过 `codex_dispatch` 派发后台编码任务时，默认显式传入 `model: "gpt-6.3-astra"`。
 - 推理强度保持 `high`（自动继承自 `~/.codex/config.toml` 中的 `model_reasoning_effort = "high"`；若后续全局配置不再为 `high`，派发前需确认或显式指定 `high` 推理强度）。
 - 不修改全局 `~/.codex/config.toml` 的默认配置，上述约定仅作用于本项目仓库。
 - **自动完成探针（强制闭环）**：每次调用 `codex_dispatch` 成功拿到 `taskId` 后，立即使用内置 `schedule` 工具挂载轻量周期探针（默认 `CronExpression: "*/2 * * * *"`、`MaxIterations: 20`、`IsDaemon: false`），严禁使用 `sleep` 轮询；每次探针唤醒时调用 `codex_status` 获取最新任务情况，若仍为 `running` 则静默结束本回合等待下次触发，一旦变为 `completed` / `failed` / `timed_out`，立刻用 `manage_task(kill)` 注销探针并接管执行独立代码审计、全量实跑验收、登记结论与版本提交。
