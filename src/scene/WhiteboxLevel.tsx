@@ -1,13 +1,17 @@
 import { useFrame } from '@react-three/fiber';
 import { useEffect, useRef, useState } from 'react';
 import { CanvasTexture, SRGBColorSpace } from 'three';
-import type { Mesh, MeshBasicMaterial, MeshStandardMaterial } from 'three';
+import type { Group, Mesh, MeshBasicMaterial, MeshStandardMaterial, Object3D } from 'three';
 import { CuboidCollider, RigidBody } from '@react-three/rapier';
 import { DOORS, getDoorPanel, LEVEL_BOXES, PROPS, SAFE_CONTENTS_R03, SAMPLE_CLUES, SHOT_SURFACES_NAME, TARGETS, WALKIE_R02 } from '../config/level';
 import type { HitZone } from '../config/combat';
-import type { Vec3 } from '../config/level';
+import { getDoorTransform, stepDoorOpenProgress } from '../engine/doorAnimation';
+import { runtimeState } from '../engine/runtimeState';
+import type { DoorId, Vec3 } from '../config/level';
 import { useGameStore } from '../store/useGameStore';
 import { useInventoryStore } from '../store/useInventoryStore';
+import { createPropCollection } from './characterAssetLoader';
+import { useOptionalGlb } from './useOptionalGlb';
 import { IndustrialLevelDetails } from './IndustrialLevelDetails';
 import { createArchitectureBatches, createIndustrialDetailBatches, industrialBoxGeometry } from './industrialGeometry';
 import type { IndustrialFinish } from './industrialGeometry';
@@ -25,9 +29,11 @@ interface BoxProps {
   castShadow?: boolean;
   emissiveIntensity?: number;
   surface?: PbrTextures;
+  template?: Object3D;
 }
 
-function Box({ name, position, size, color, castShadow = true, emissiveIntensity = 0, surface }: BoxProps) {
+function Box({ name, position, size, color, castShadow = true, emissiveIntensity = 0, surface, template }: BoxProps) {
+  if (template) return <group name={name} position={position}><primitive object={template} /></group>;
   return (
     <mesh name={name} position={position} castShadow={castShadow} receiveShadow>
       <boxGeometry args={size} />
@@ -65,22 +71,54 @@ function DoorPanel({ name, size, color, steel }: { name: string; size: Vec3; col
   );
 }
 
+function MovingPanel({ id, open, label, size, color, steel }: {
+  id: DoorId; open: boolean; label: string; size: Vec3; color: string; steel?: PbrTextures;
+}) {
+  const pivot = useRef<Group>(null);
+  const edge = size[0] / 2;
+  const applied = useRef(-1);
+  useFrame((_, delta) => {
+    if (!pivot.current) return;
+    const { doorProgress } = runtimeState;
+    const mode = useGameStore.getState().mode;
+    const advancing = mode === 'PLAYING' || mode === 'CLEAR';
+    const progress = advancing
+      ? stepDoorOpenProgress(doorProgress[id], open, Math.min(delta, 0.1))
+      : doorProgress[id];
+    if (applied.current === progress) return;
+    const { rotationY, offsetX, offsetY } = getDoorTransform(id, progress);
+    pivot.current.position.set(edge + offsetX, offsetY, 0);
+    pivot.current.rotation.y = rotationY;
+    applied.current = doorProgress[id] = progress;
+  });
+  return (
+    <group ref={pivot} position={[edge, 0, 0]}>
+      <group position={[-edge, 0, 0]}>
+        {steel ? <DoorPanel name={label} size={size} color={color} steel={steel} />
+          : <Box name={label} position={[0, 0, 0]} size={size} color={color} />}
+      </group>
+    </group>
+  );
+}
+
 export function LevelDoors({ steel, anchors }: { steel?: PbrTextures; anchors?: ParsedBlenderLevel['doors'] }) {
   const flags = useGameStore((state) => state.flags);
+  const cleared = useGameStore((state) => state.mode === 'CLEAR');
   return DOORS.map((door) => {
     const anchor = anchors?.[door.id];
-    if (isDoorOpen(door.id, flags) || (anchors && !anchor)) return null;
+    if (anchors && !anchor) return null;
+    const open = isDoorOpen(door.id, flags, cleared);
     const panel = getDoorPanel(door);
     const [x, y, z] = anchor?.position ?? door.position;
     const yaw = anchor?.yaw ?? (door.axis === 'z' ? Math.PI / 2 : 0);
     const size: Vec3 = [door.width, door.height, Math.min(panel.size[0], panel.size[2])];
     return (
-      <RigidBody key={door.id} type="fixed" colliders={false} name={door.id}
-        position={[x, y + door.height / 2, z]} rotation={[0, yaw, 0]}>
-        <CuboidCollider args={halfExtents(size)} />
-        {steel ? <DoorPanel name={door.label} size={size} color={panel.color} steel={steel} />
-          : <Box name={door.label} position={[0, 0, 0]} size={size} color={panel.color} />}
-      </RigidBody>
+      <group key={door.id} name={door.id} position={[x, y + door.height / 2, z]} rotation={[0, yaw, 0]}>
+        {!open && <RigidBody type="fixed" colliders={false}>
+          <CuboidCollider args={halfExtents(size)} />
+        </RigidBody>}
+        <MovingPanel id={door.id} label={door.label} open={open} size={size} color={panel.color} steel={steel} />
+      </group>
     );
   });
 }
@@ -137,7 +175,7 @@ function SampleSign({ text, position, notice = false }: { text: string; position
   );
 }
 
-function WhiteboxMarkers({ frost }: { frost?: PbrTextures }) {
+function WhiteboxMarkers({ frost, templates }: { frost?: PbrTextures; templates?: ReadonlyMap<string, Object3D> }) {
   const collected = useGameStore((state) => state.flags.collectedLootIds);
   const safeOpened = useGameStore((state) => state.flags.r03SafeOpened);
   const returned = useInventoryStore((state) => state.returnedLoot);
@@ -148,11 +186,14 @@ function WhiteboxMarkers({ frost }: { frost?: PbrTextures }) {
   return (
     <>
       {visible.map((prop) => (
-        <Box key={prop.id} name={prop.id} {...prop} emissiveIntensity={prop.documentId || prop.loot ? 0.16 : 0}
+        <Box key={prop.id} name={prop.id} template={templates?.get(prop.id)} {...prop}
+          emissiveIntensity={prop.documentId || prop.loot ? 0.16 : 0}
           castShadow={!(prop.loot || prop.documentId || prop.adaptive || prop.id === 'PROP_SAVEBOOK_R04')}
           surface={prop.id === 'PROP_FUSEBOX_R05' ? frost : undefined} />
       ))}
-      <WalkieMarker />
+      {templates?.has(WALKIE_R02.id)
+        ? <Box name={WALKIE_R02.id} {...WALKIE_R02} template={templates.get(WALKIE_R02.id)} />
+        : <WalkieMarker />}
       <SampleSign text="封锁令 · 未发出" position={[5.7, 1.74, -10.91]} notice />
       {Object.values(SAMPLE_CLUES).map(({ text, position }) => <SampleSign key={text} text={text} position={position} />)}
     </>
@@ -214,6 +255,7 @@ const solidProps = PROPS.filter(({ solid }) => solid);
 
 export function WhiteboxLevel() {
   const look = useWhiteboxLook();
+  const templates = useOptionalGlb(import.meta.env.VITE_PROPS_GLB_URL, createPropCollection)?.templates;
   return (
     <>
       <group name={SHOT_SURFACES_NAME}>
@@ -227,9 +269,9 @@ export function WhiteboxLevel() {
             <IndustrialMaterial finish={finish} textures={look.materials[finish]} />
           </mesh>
         ))}
-        {solidProps.map((prop) => <Box key={prop.id} name={prop.id} {...prop} />)}
+        {solidProps.map((prop) => <Box key={prop.id} name={prop.id} template={templates?.get(prop.id)} {...prop} />)}
         <LevelDoors steel={look?.materials.steel} />
-        <WhiteboxMarkers frost={look?.materials.frost} />
+        <WhiteboxMarkers templates={templates} frost={look?.materials.frost} />
         <TargetMarkers />
       </group>
       {look?.details.map(({ finish, geometry }) => (

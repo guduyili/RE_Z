@@ -2,13 +2,14 @@ import type { RootState } from '@react-three/fiber';
 import type { RapierRigidBody } from '@react-three/rapier';
 import { ACESFilmicToneMapping, Light, Mesh, NoToneMapping, PointLight, SpotLight, Vector3 } from 'three';
 import type { HitZone } from '../config/combat';
+import type { DoorId } from '../config/level';
 import { findRoomAt, PLAYER_SPAWN } from '../config/level';
 import { mapZombies } from '../config/zombies';
 import type { ZombieId } from '../config/zombies';
 import { runtimeState } from '../engine/runtimeState';
 import { useGameStore } from '../store/useGameStore';
 import { useInventoryStore } from '../store/useInventoryStore';
-import { getWhiteboxInteraction } from './whiteboxInteractions';
+import { getWhiteboxInteraction, isDoorOpen } from './whiteboxInteractions';
 import { getRemainingThreat } from './whiteboxLoot';
 import { createShotRay, fireWhiteboxShot, shotHitZone } from './whiteboxShooting';
 import type { ShotScene } from './whiteboxShooting';
@@ -24,6 +25,17 @@ function getSnapshot() {
       playerPosition: runtimeState.playerPosition, currentRoom: runtimeState.currentRoomId, yaw: runtimeState.yaw,
     },
   });
+}
+
+function getDoors() {
+  const { mode, flags } = useGameStore.getState();
+  const door = (id: DoorId) => ({
+    isOpen: isDoorOpen(id, flags, mode === 'CLEAR'), progress: runtimeState.doorProgress[id],
+  });
+  return {
+    DOOR_EXIT_R01: door('DOOR_EXIT_R01'), DOOR_LATCH_R02: door('DOOR_LATCH_R02'),
+    DOOR_POWER_R06: door('DOOR_POWER_R06'), DOOR_SHORTCUT_R06: door('DOOR_SHORTCUT_R06'),
+  } satisfies Record<DoorId, ReturnType<typeof door>>;
 }
 
 function getCombatFx() {
@@ -71,6 +83,8 @@ interface E2EBridge {
   getSnapshot: typeof getSnapshot;
   getZombies: typeof getZombies;
   getCombatFx: typeof getCombatFx;
+  getDoors: typeof getDoors;
+  getPerfStats(): typeof runtimeState.perfStats;
   triggerTestDamage(amount: number): void;
   getLighting(): ReturnType<typeof inspectLighting>;
   aimAndShootZombie(id: ZombieId, hitZone: HitZone, focused?: boolean): void;
@@ -122,6 +136,8 @@ export function mountE2EBridge(
     getSnapshot,
     getZombies,
     getCombatFx,
+    getDoors,
+    getPerfStats: () => ({ ...runtimeState.perfStats }),
     triggerTestDamage: (amount) => useGameStore.getState().applyDamage(amount),
     getLighting: () => inspectLighting(getShotScene(false)),
     aimAndShootZombie(id, hitZone, focused = false) {

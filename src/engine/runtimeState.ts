@@ -1,7 +1,7 @@
 import { FOCUS, WEAPONS } from '../config/combat';
 import type { HitZone } from '../config/combat';
 import { PLAYER_SPAWN } from '../config/level';
-import type { RoomId } from '../config/level';
+import type { DoorId, RoomId } from '../config/level';
 import { mapZombies } from '../config/zombies';
 import type { ZombieId } from '../config/zombies';
 import type { ZombieSnapshot } from '../schemas/game';
@@ -25,6 +25,8 @@ function initialVirtualInput() {
 }
 
 interface RuntimeState extends CombatFeedback {
+  doorProgress: Record<DoorId, number>;
+  perfStats: { fps: number; drawCalls: number; triangles: number; geometries: number; textures: number };
   virtualInput: ReturnType<typeof initialVirtualInput>;
   playerPosition: Position;
   yaw: number;
@@ -60,6 +62,8 @@ function initialRuntime(): RuntimeState {
     isSprinting: false, isAiming: false, isFocused: false, focusProgress: 0,
     crosshairRadiusPx: FOCUS.radiusMaxPx, shoveCooldownRemaining: 0, fireCooldownRemaining: 0,
     reloadCooldownRemaining: 0, flashlightOn: true, currentRoomId: 'R01', isPointerLocked: false,
+    doorProgress: { DOOR_EXIT_R01: 0, DOOR_LATCH_R02: 0, DOOR_POWER_R06: 0, DOOR_SHORTCUT_R06: 0 },
+    perfStats: { fps: 0, drawCalls: 0, triangles: 0, geometries: 0, textures: 0 },
     virtualInput: initialVirtualInput(),
     zombies: mapZombies((id) => createZombieRuntime(id)),
     lastPointerUnlockTime: -Infinity, pointerLockNeedsClick: false, lastHitMarker: null, resetCount: 0,

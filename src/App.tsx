@@ -4,6 +4,7 @@ import { MapModal } from './ui/MapModal';
 import { TouchControlsOverlay } from './ui/TouchControlsOverlay';
 import { InventoryModal } from './ui/InventoryModal';
 import { SafeKeypadModal } from './ui/SafeKeypadModal';
+import { PerfOverlay } from './ui/PerfOverlay';
 import { HudOverlay } from './ui/HudOverlay';
 import { TitlePauseOverlay } from './ui/TitlePauseOverlay';
 
@@ -19,6 +20,7 @@ export function App() {
       <SafeKeypadModal />
       <DocumentModal />
       <ClearSummaryModal />
+      <PerfOverlay />
     </main>
   );
 }

@@ -582,3 +582,48 @@ body,
   .map-details { border-left: 0; border-top: 1px solid #395765; padding: 0.55rem 0 0; }
   .map-dialog .game-button { padding-inline: 0.5rem; }
 }
+
+.hud-hit-marker {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 32px;
+  height: 32px;
+  color: #ecfaff;
+  filter: drop-shadow(0 1px 2px #000);
+}
+.hud-hit-marker i {
+  position: absolute;
+  top: 15px;
+  left: 21px;
+  width: 10px;
+  height: 2px;
+  background: currentColor;
+  transform-origin: -5px 1px;
+}
+.hud-hit-marker i:nth-child(1) { transform: rotate(45deg); }
+.hud-hit-marker i:nth-child(2) { transform: rotate(135deg); }
+.hud-hit-marker i:nth-child(3) { transform: rotate(225deg); }
+.hud-hit-marker i:nth-child(4) { transform: rotate(315deg); }
+.hud-hit-marker[data-zone="legs"] { color: #ffc053; }
+.hud-hit-marker[data-zone="head"] { color: #ff313b; }
+.hud-hit-marker[data-zone="head"] i { box-shadow: 0 0 0 1px #ffceba, 0 0 7px #ff2525; }
+
+.perf-overlay {
+  position: absolute;
+  z-index: 6;
+  top: 0.75rem;
+  left: 0.75rem;
+  display: grid;
+  grid-template-columns: auto auto;
+  gap: 4px 1.25rem;
+  padding: 0.55rem 0.75rem;
+  background: #081419ed;
+  border-left: 2px solid var(--ice);
+  color: #e2edf0;
+  font: 12px/1.4 var(--numerals);
+  pointer-events: none;
+}
+.perf-overlay span:first-child { grid-column: 1 / -1; }
+.perf-overlay [data-over="false"] { color: #91e5bd; }
+.perf-overlay [data-over="true"] { color: #ff8375; }

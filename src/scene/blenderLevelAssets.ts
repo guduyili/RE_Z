@@ -1,5 +1,6 @@
-import { Light, Mesh, SkinnedMesh, Texture, TextureLoader } from 'three';
-import type { BufferGeometry, Material, Object3D, WebGLRenderer } from 'three';
+import { TextureLoader } from 'three';
+import type { Texture, WebGLRenderer } from 'three';
+import { disposeGlbResources, prepareRenderScene } from './glbResources';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import type { GLTF } from 'three/addons/loaders/GLTFLoader.js';
@@ -11,34 +12,6 @@ export interface BlenderLevelOptions {
   glbUrl: string;
   lightMapUrl?: string;
   ktx2TranscoderPath?: string;
-}
-
-function disposeLevel(scenes: readonly Object3D[], lightMap?: Texture): void {
-  const geometry = new Set<BufferGeometry>();
-  const materials = new Set<Material>();
-  const textures = new Set<Texture>();
-  const bitmaps = new Set<ImageBitmap>();
-  if (lightMap) textures.add(lightMap);
-  for (const scene of scenes) {
-    scene.traverse((object) => {
-      if (!(object instanceof Mesh)) return;
-      geometry.add(object.geometry);
-      for (const material of Array.isArray(object.material) ? object.material : [object.material]) materials.add(material);
-    });
-  }
-  for (const material of materials) {
-    for (const value of Object.values(material) as unknown[]) {
-      if (value instanceof Texture) textures.add(value);
-    }
-    material.dispose();
-  }
-  for (const meshGeometry of geometry) meshGeometry.dispose();
-  for (const texture of textures) {
-    const image: unknown = texture.source.data;
-    if (typeof ImageBitmap !== 'undefined' && image instanceof ImageBitmap) bitmaps.add(image);
-    texture.dispose();
-  }
-  for (const bitmap of bitmaps) bitmap.close();
 }
 
 async function loadLevelLightmap(options: BlenderLevelOptions, gltf: GLTF, ktx2?: KTX2Loader) {
@@ -54,17 +27,6 @@ async function loadLevelLightmap(options: BlenderLevelOptions, gltf: GLTF, ktx2?
   const texture = await (compressed && ktx2 ? ktx2 : new TextureLoader()).loadAsync(url.href);
   texture.flipY = false;
   return { texture, intensity: reference.intensity };
-}
-
-function prepareRenderScene(root: Object3D): void {
-  root.traverse((node) => {
-    if (node instanceof Light) {
-      // Blender lights are spatial markers. The game rig owns the active lights.
-      node.castShadow = false;
-      node.visible = false;
-    }
-    if (node instanceof SkinnedMesh) node.frustumCulled = false;
-  });
 }
 
 export async function loadBlenderLevel(options: BlenderLevelOptions, renderer?: WebGLRenderer) {
@@ -90,9 +52,9 @@ export async function loadBlenderLevel(options: BlenderLevelOptions, renderer?: 
       applyLightmapUv1(root, lightMap, lightmap.intensity);
     }
     const scenes = gltf.scenes;
-    return { root, parsed, dispose: () => disposeLevel(scenes, lightMap) };
+    return { root, parsed, dispose: () => disposeGlbResources(scenes, lightMap) };
   } catch (error) {
-    disposeLevel(gltf?.scenes ?? [], lightMap);
+    disposeGlbResources(gltf?.scenes ?? [], lightMap);
     throw error;
   } finally {
     ktx2?.dispose();

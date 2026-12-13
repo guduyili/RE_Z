@@ -6,6 +6,7 @@ import {
   getEffectiveControlScheme, requiresPointerLock, useControlStore,
 } from '../store/useControlStore';
 import { useGameStore } from '../store/useGameStore';
+import { useGraphicsStore } from '../store/useGraphicsStore';
 import type { GameMode } from '../store/useGameStore';
 import { togglePowerPreview } from './devTuning';
 import { beginReload, equipPlayerWeapon } from './playerActions';
@@ -90,6 +91,11 @@ const modeKeys: Partial<Record<GameMode, Readonly<Record<string, ModeAction>>>> 
 };
 
 function handleModeKey(event: KeyboardEvent): boolean {
+  if (event.code === 'F3') {
+    event.preventDefault();
+    if (!event.repeat) useGraphicsStore.getState().togglePerfOverlay();
+    return true;
+  }
   const game = useGameStore.getState();
   const action = modeKeys[game.mode]?.[event.code];
   if (!action) return false;

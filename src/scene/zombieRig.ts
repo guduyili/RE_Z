@@ -1,4 +1,4 @@
-import { Bone, BoxGeometry, Group, Mesh, MeshBasicMaterial, MeshStandardMaterial, SkinnedMesh, Vector3 } from 'three';
+import { Bone, BoxGeometry, Group, InstancedMesh, Matrix4, Mesh, MeshBasicMaterial, MeshStandardMaterial, SkinnedMesh, Vector3 } from 'three';
 import type { Object3D } from 'three';
 import { clone } from 'three/examples/jsm/utils/SkeletonUtils.js';
 import type { HitZone } from '../config/combat';
@@ -106,4 +106,57 @@ export function createWhiteboxZombieRig(isSupervisor: boolean): Group {
   dressLegs(hips, isSupervisor);
   dressTorso(joint(hips, 'Spine1', [0, 0.25, 0]), isSupervisor);
   return root;
+}
+
+type CostumePart = Mesh<BoxGeometry, MeshStandardMaterial>;
+
+function instanceParts(root: Group, parts: CostumePart[]) {
+  const batch = new InstancedMesh(new BoxGeometry(), new MeshStandardMaterial({ roughness: 0.88 }), parts.length);
+  batch.castShadow = batch.receiveShadow = true;
+  root.add(batch);
+  const placements = parts.map((part, index) => {
+    part.visible = false;
+    batch.setColorAt(index, part.material.color);
+    const { width, height, depth } = part.geometry.parameters;
+    return { part, size: new Vector3(width, height, depth) };
+  });
+  const local = new Matrix4();
+  return {
+    batch,
+    update(inverse: Matrix4) {
+      placements.forEach(({ part, size }, index) => {
+        local.multiplyMatrices(inverse, part.matrixWorld);
+        batch.setMatrixAt(index, local.scale(size));
+      });
+      batch.instanceMatrix.needsUpdate = true;
+      batch.computeBoundingSphere();
+    },
+  };
+}
+
+export function batchZombieCostume(root: Group) {
+  const flashing: CostumePart[] = [];
+  const regular: CostumePart[] = [];
+  root.traverse((part) => {
+    if (!(part instanceof Mesh && part.geometry instanceof BoxGeometry && part.material instanceof MeshStandardMaterial)) return;
+    const parent = part.parent?.name;
+    const list = parent === 'mixamorigSpine1' || parent === 'mixamorigHead' ? flashing : regular;
+    list.push(part);
+  });
+  const body = instanceParts(root, regular);
+  const torso = instanceParts(root, flashing);
+  const inverse = new Matrix4();
+  return {
+    hitMaterial: torso.batch.material,
+    update() {
+      root.updateMatrixWorld(true);
+      inverse.copy(root.matrixWorld).invert();
+      body.update(inverse);
+      torso.update(inverse);
+    },
+    dispose() {
+      body.batch.dispose();
+      torso.batch.dispose();
+    },
+  };
 }

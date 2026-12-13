@@ -2,6 +2,7 @@ import { useFrame, useThree } from '@react-three/fiber';
 import { CapsuleCollider, RigidBody, useBeforePhysicsStep, useRapier } from '@react-three/rapier';
 import type { RapierRigidBody } from '@react-three/rapier';
 import { useEffect, useRef, useState } from 'react';
+import type { RootState } from '@react-three/fiber';
 import type { RefObject } from 'react';
 import { MathUtils } from 'three';
 import type { Group } from 'three';
@@ -12,6 +13,10 @@ import { getMovement, updateFocus } from '../engine/playerMotion';
 import { runtimeState } from '../engine/runtimeState';
 import { useGameStore } from '../store/useGameStore';
 import { useInventoryStore } from '../store/useInventoryStore';
+import { createPlayerModelInstance } from './characterAssetLoader';
+import type { PlayerState } from './characterAssetLoader';
+import { createPlayerWorkwear } from './playerWorkwear';
+import { useOptionalGlb } from './useOptionalGlb';
 import { devTuning } from './devTuning';
 import { mountE2EBridge } from './e2eBridge';
 import { createCameraRig, updateShoulderCamera } from './playerCamera';
@@ -59,28 +64,34 @@ function updateSpatialAudio(): void {
   audioManager.updateListener(playerPosition, yaw);
 }
 
-function PlayerSilhouette({ weapon }: { weapon: RefObject<WeaponRigHandle | null> }) {
+type PlayerModel = ReturnType<typeof createPlayerModelInstance>;
+
+function currentPlayerState(): PlayerState {
+  const { playerHurtFlash, shoveAnimRemaining, isAiming, horizontalSpeed, isSprinting } = runtimeState;
+  if (shoveAnimRemaining > 0) return 'SHOVE';
+  if (playerHurtFlash > 0.06) return 'HURT';
+  const moving = horizontalSpeed > 0.15;
+  if (isAiming) return moving ? 'AIM_WALK' : 'AIM_IDLE';
+  if (isSprinting) return 'SPRINT';
+  return moving ? 'WALK' : 'IDLE';
+}
+
+function Workwear() {
+  const [geometry] = useState(createPlayerWorkwear);
+  useEffect(() => () => geometry.dispose(), [geometry]);
+  return (
+    <mesh geometry={geometry} receiveShadow>
+      <meshStandardMaterial vertexColors roughness={0.87} />
+    </mesh>
+  );
+}
+
+function PlayerSilhouette({ model, weapon }: { model?: PlayerModel; weapon: RefObject<WeaponRigHandle | null> }) {
+  const feet = -COLLISION.playerCapsuleHalfHeight - COLLISION.playerRadius;
   return (
     <>
-      <mesh position={[0, 0.14, 0]} receiveShadow>
-        <boxGeometry args={[0.48, 0.66, 0.34]} />
-        <meshStandardMaterial color="#2a3d43" roughness={0.9} />
-      </mesh>
-      <mesh position={[0, 0.59, 0]} receiveShadow>
-        <boxGeometry args={[0.29, 0.3, 0.3]} />
-        <meshStandardMaterial color="#5e6b69" roughness={0.92} />
-      </mesh>
-      <mesh position={[0, 0.12, 0.207]} receiveShadow>
-        <boxGeometry args={[0.38, 0.42, 0.16]} />
-        <meshStandardMaterial color="#6a5944" roughness={0.94} />
-      </mesh>
-      {[-0.13, 0.13].map((x) => (
-        <mesh key={x} position={[x, -0.49, 0]} receiveShadow>
-          <boxGeometry args={[0.18, 0.72, 0.22]} />
-          <meshStandardMaterial color="#283336" roughness={0.95} />
-        </mesh>
-      ))}
-      <WeaponRig ref={weapon} />
+      {model ? <group position={[0, feet, 0]}><primitive object={model.root} /></group> : <Workwear />}
+      <WeaponRig ref={weapon} handAnchor={model?.handAnchor} externalPlayer={Boolean(model)} />
     </>
   );
 }
@@ -165,11 +176,23 @@ function clearFrameInput(input: PlayerInput): void {
 function usePlayerFrame(
   player: RefObject<RapierRigidBody | null>, silhouette: RefObject<Group | null>,
   weapon: RefObject<WeaponRigHandle | null>, rig: ReturnType<typeof createCameraRig>,
-  physics: ReturnType<typeof useRapier>, input: PlayerInput,
+  physics: ReturnType<typeof useRapier>, input: PlayerInput, model?: PlayerModel,
 ): void {
   const [shotRay] = useState(createShotRay);
   const resetSeen = useRef(runtimeState.resetCount);
   const hasCameraPose = useRef(false);
+
+  function syncVisualsAndFire(state: RootState, cameraDistance: number, active: boolean, step: number): void {
+    if (silhouette.current) {
+      silhouette.current.visible = cameraDistance > 0.52;
+      silhouette.current.rotation.y = runtimeState.yaw;
+    }
+    if (active && (input.shoveQueued || runtimeState.virtualInput.shoveQueued)) performEmergencyShove(physics);
+    model?.syncState(currentPlayerState(), step);
+    // Sample the muzzle after the body pose, before the shot takes its visual start point.
+    weapon.current?.update(step);
+    if (active && shouldFireShot(input)) fireWhiteboxShot(shotRay, state);
+  }
 
   useFrame((state, delta) => {
     const body = player.current;
@@ -191,14 +214,7 @@ function usePlayerFrame(
       const drift = mode === 'TITLE' ? Math.sin(state.clock.elapsedTime * 0.24) * 0.11 : 0;
       const cameraDistance = updateShoulderCamera(rig, state.camera, body, physics, step, drift);
       hasCameraPose.current = true;
-      if (silhouette.current) {
-        silhouette.current.visible = cameraDistance > 0.52;
-        silhouette.current.rotation.y = runtimeState.yaw;
-      }
-      if (active && (input.shoveQueued || runtimeState.virtualInput.shoveQueued)) performEmergencyShove(physics);
-      // Sample the muzzle after the body pose, before the shot takes its visual start point.
-      weapon.current?.update(step);
-      if (active && shouldFireShot(input)) fireWhiteboxShot(shotRay, state);
+      syncVisualsAndFire(state, cameraDistance, active, step);
     }
     clearFrameInput(input);
   });
@@ -206,6 +222,7 @@ function usePlayerFrame(
 
 export function PlayerController() {
   const physics = useRapier();
+  const model = useOptionalGlb(import.meta.env.VITE_PLAYER_GLB_URL, createPlayerModelInstance);
   const player = useRef<RapierRigidBody>(null);
   const silhouette = useRef<Group>(null);
   const weapon = useRef<WeaponRigHandle>(null);
@@ -217,14 +234,14 @@ export function PlayerController() {
   useCharacterMovement(player, input);
   useDevCombatBridge(player, silhouette, weapon, rig, physics);
 
-  usePlayerFrame(player, silhouette, weapon, rig, physics, input);
+  usePlayerFrame(player, silhouette, weapon, rig, physics, input, model);
 
   return (
     <RigidBody ref={player} name="陈屿" colliders={false} position={spawn} enabledRotations={[false, false, false]}
       friction={0} ccd>
       <CapsuleCollider args={[COLLISION.playerCapsuleHalfHeight, COLLISION.playerRadius]}
         friction={0} frictionCombineRule={physics.rapier.CoefficientCombineRule.Min} />
-      <group ref={silhouette}><PlayerSilhouette weapon={weapon} /></group>
+      <group ref={silhouette}><PlayerSilhouette model={model} weapon={weapon} /></group>
     </RigidBody>
   );
 }

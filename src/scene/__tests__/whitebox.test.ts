@@ -291,3 +291,59 @@ it('uses the closest document or prop and checks the exit with the actual backpa
   getWhiteboxInteraction()?.perform?.();
   expect(useGameStore.getState().mode).toBe('CLEAR');
 });
+
+it.each(['head', 'torso', 'legs'] as const)('records a fresh %s marker on targets and zombies', (hitZone) => {
+  const scene = new Scene();
+  const camera = new PerspectiveCamera(48, 1, 0.055, 55);
+  const target = new Mesh(new BoxGeometry(), new MeshBasicMaterial());
+  target.position.z = -2;
+  target.userData = { isShootableTarget: true, hitZone };
+  const surfaces = new Group();
+  surfaces.name = SHOT_SURFACES_NAME;
+  surfaces.add(target);
+  scene.add(surfaces);
+  const shoot = () => {
+    const before = performance.now();
+    fireWhiteboxShot(createShotRay(), { scene, camera, size: { width: 800, height: 800, top: 0, left: 0 } },
+      { focused: false, spread: 0 });
+    expect(runtimeState.lastHitMarker?.hitZone).toBe(hitZone);
+    expect(runtimeState.lastHitMarker?.atMs).toBeGreaterThanOrEqual(before);
+    expect(runtimeState.lastHitMarker?.atMs).toBeLessThanOrEqual(performance.now());
+  };
+  try {
+    shoot();
+    runtimeState.fireCooldownRemaining = 0;
+    runtimeState.lastHitMarker = null;
+    const zombie = new Group();
+    zombie.name = 'zombie_a';
+    target.userData.zombieId = zombie.name;
+    zombie.add(target);
+    surfaces.name = ZOMBIE_SHOT_SURFACES;
+    surfaces.add(zombie);
+    shoot();
+    expect(runtimeState.zombies.zombie_a.hp).toBeLessThan(120);
+  } finally {
+    target.geometry.dispose();
+    target.material.dispose();
+  }
+});
+
+it('R02 插销门阻挡胶囊，内侧解锁后不用等待动画即可穿过门框', () => {
+  const world = new Rapier.World({ x: 0, y: -9.81, z: 0 });
+  try {
+    for (const box of [...LEVEL_BOXES, ...PROPS.filter(({ solid }) => solid)]) addBox(world, box);
+    const latch = DOORS[1];
+    const obstacle = addBox(world, getDoorPanel(latch));
+    const player = addPlayer(world, -5.85, -1.83);
+    expect(walkTo(world, player, -4.5, -1.83)).toBe(false);
+    runtimeState.currentRoomId = 'R02';
+    Object.assign(runtimeState.playerPosition, player.translation());
+    getWhiteboxInteraction()?.perform?.();
+    expect(isDoorOpen(latch.id, useGameStore.getState().flags)).toBe(true);
+    expect(runtimeState.doorProgress[latch.id]).toBe(0);
+    world.removeCollider(obstacle, true);
+    expect(walkTo(world, player, -4.5, -1.83)).toBe(true);
+  } finally {
+    world.free();
+  }
+});

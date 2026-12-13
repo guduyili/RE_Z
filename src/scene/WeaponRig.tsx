@@ -1,8 +1,11 @@
-import { useEffect, useImperativeHandle, useState } from 'react';
+import { useEffect, useImperativeHandle, useLayoutEffect, useState } from 'react';
 import type { Ref } from 'react';
 import { BoxGeometry, CylinderGeometry, Group, MathUtils, Mesh, MeshStandardMaterial, Vector3 } from 'three';
-import type { BufferGeometry, MeshStandardMaterialParameters } from 'three';
+import type { BufferGeometry, MeshStandardMaterialParameters, Object3D } from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { createWeaponInstance } from './characterAssetLoader';
+import { useOptionalGlb } from './useOptionalGlb';
+import type { WeaponId } from '../config/combat';
 import type { Vec3 } from '../config/level';
 import { shoveAnimationProgress } from '../engine/combatFxPool';
 import { runtimeState } from '../engine/runtimeState';
@@ -104,7 +107,9 @@ function createRig() {
     block([0.144, 0.122, 0.086], [0.018, -0.132, -0.186]),
     block([0.117, 0.109, 0.09], [0.023, -0.067, -0.421], 0.21),
   ]);
-  const weapons = { wpn_pistol: createPistol(), wpn_shotgun: createShotgun() };
+  const weapons: Record<WeaponId, { group: Object3D; muzzle: Object3D }> = {
+    wpn_pistol: createPistol(), wpn_shotgun: createShotgun(),
+  };
   weapons.wpn_shotgun.group.visible = false;
   hand.add(weapons.wpn_pistol.group, weapons.wpn_shotgun.group);
   return { shoulder, arm, hand, weapons, aim: 0, worldMuzzle: new Vector3() };
@@ -121,7 +126,7 @@ function updateRig(rig: ReturnType<typeof createRig>, delta: number): void {
   arm.rotation.y = -0.04 * rig.aim + shove * (0.80 - 1.6 * progress);
   arm.rotation.z = -0.08 * (1 - rig.aim) - 0.29 * shove;
   arm.position.z = 0.09 * weaponKick - 0.22 * shove;
-  hand.rotation.x = 0.21 * (1 - rig.aim) + 0.14 * weaponKick;
+  hand.rotation.x = (hand.parent === arm ? 0.21 * (1 - rig.aim) : 0) + 0.14 * weaponKick;
   weapons.wpn_pistol.group.visible = equippedWeapon === 'wpn_pistol';
   weapons.wpn_shotgun.group.visible = equippedWeapon === 'wpn_shotgun';
   weapons[equippedWeapon].muzzle.getWorldPosition(worldMuzzle);
@@ -132,8 +137,51 @@ export interface WeaponRigHandle {
   update(delta: number): void;
 }
 
-export function WeaponRig({ ref }: { ref: Ref<WeaponRigHandle> }) {
+type Rig = ReturnType<typeof createRig>;
+
+function useWeaponModel(rig: Rig, id: WeaponId, url: unknown): void {
+  const model = useOptionalGlb(url, createWeaponInstance);
+  useLayoutEffect(() => {
+    if (!model) return;
+    const fallback = rig.weapons[id];
+    fallback.group.removeFromParent();
+    model.group.visible = fallback.group.visible;
+    rig.hand.add(model.group);
+    rig.weapons[id] = model;
+    return () => {
+      model.group.removeFromParent();
+      fallback.group.visible = model.group.visible;
+      rig.hand.add(fallback.group);
+      rig.weapons[id] = fallback;
+    };
+  }, [rig, id, model]);
+}
+
+function bindHand({ arm, hand }: Rig, anchor: Object3D): () => void {
+  const position = hand.position.clone();
+  const scale = anchor.getWorldScale(new Vector3());
+  if (scale.x && scale.y && scale.z) hand.scale.set(1, 1, 1).divide(scale);
+  hand.position.set(0, 0, 0);
+  anchor.add(hand);
+  return () => {
+    arm.add(hand);
+    hand.position.copy(position);
+    hand.scale.setScalar(1);
+  };
+}
+
+export function WeaponRig({ ref, handAnchor, externalPlayer }: {
+  ref: Ref<WeaponRigHandle>; handAnchor?: Object3D; externalPlayer: boolean;
+}) {
   const [rig] = useState(createRig);
+  useWeaponModel(rig, 'wpn_pistol', import.meta.env.VITE_PISTOL_GLB_URL);
+  useWeaponModel(rig, 'wpn_shotgun', import.meta.env.VITE_SHOTGUN_GLB_URL);
+  useLayoutEffect(() => {
+    for (const child of rig.arm.children) {
+      if (child instanceof Mesh) child.visible = !externalPlayer;
+    }
+    if (handAnchor) return bindHand(rig, handAnchor);
+  }, [rig, handAnchor, externalPlayer]);
   useImperativeHandle(ref, () => ({ update: (delta) => updateRig(rig, delta) }), [rig]);
   useEffect(() => () => rig.shoulder.traverse((object) => {
     if (!(object instanceof Mesh)) return;

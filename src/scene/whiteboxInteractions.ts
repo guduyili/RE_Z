@@ -8,9 +8,9 @@ import { useGameStore } from '../store/useGameStore';
 import { useInventoryStore } from '../store/useInventoryStore';
 import { openDrawer, propHasLoot, returnedDrawerLoot, takePropLoot } from './whiteboxLoot';
 
-export function isDoorOpen(id: DoorId, flags: GameFlags): boolean {
+export function isDoorOpen(id: DoorId, flags: GameFlags, cleared = false): boolean {
   switch (id) {
-    case 'DOOR_EXIT_R01': return false;
+    case 'DOOR_EXIT_R01': return cleared;
     case 'DOOR_LATCH_R02': return flags.r02LatchUnlocked;
     case 'DOOR_POWER_R06': return flags.powerRestored;
     case 'DOOR_SHORTCUT_R06': return flags.r06ShortcutUnlocked;

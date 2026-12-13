@@ -46,8 +46,7 @@ function ControlSettings() {
 }
 
 function PausePanel({ gameOver }: { gameOver: boolean }) {
-  const postFxEnabled = useGraphicsStore((state) => state.postFxEnabled);
-  const togglePostFx = useGraphicsStore((state) => state.togglePostFx);
+  const { postFxEnabled, togglePostFx, perfOverlayEnabled, togglePerfOverlay } = useGraphicsStore();
   const [muted, setMuted] = useState(() => audioManager.isMuted());
   return (
     <div className="game-modal">
@@ -62,6 +61,10 @@ function PausePanel({ gameOver }: { gameOver: boolean }) {
             <button className="game-button" type="button" data-testid="btn-toggle-postfx"
               aria-pressed={postFxEnabled} onClick={togglePostFx}>
               画面后处理：<span>{postFxEnabled ? '开启' : '关闭'}</span>
+            </button>
+            <button className="game-button" type="button" data-testid="btn-toggle-perf" title="F3"
+              aria-pressed={perfOverlayEnabled} onClick={togglePerfOverlay}>
+              性能监控：<span>{perfOverlayEnabled ? '开启' : '关闭'}</span>
             </button>
             <button className="game-button" type="button" aria-pressed={muted} onClick={() => setMuted(audioManager.toggleMute())}>
               静音 <span>{muted ? '开启' : '关闭'}</span>

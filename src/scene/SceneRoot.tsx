@@ -1,8 +1,9 @@
-import { Canvas } from '@react-three/fiber';
+import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import { Physics } from '@react-three/rapier';
 import { button, Leva, useControls } from 'leva';
-import { Suspense } from 'react';
+import { Suspense, useLayoutEffect, useRef } from 'react';
 import { ACESFilmicToneMapping } from 'three';
+import { runtimeState } from '../engine/runtimeState';
 import { optionalLevelAsset } from '../schemas/blenderLevel';
 import { useGameStore } from '../store/useGameStore';
 import { useGraphicsStore } from '../store/useGraphicsStore';
@@ -37,6 +38,41 @@ function DeveloperControls() {
 type SceneLevelOptions = Omit<LevelLoaderProps, 'children'>;
 const rendererOptions = { antialias: true, powerPreference: 'high-performance', toneMapping: ACESFilmicToneMapping } as const;
 
+function PerfSampler() {
+  const info = useThree(({ gl }) => gl.info);
+  const sample = useRef({ seconds: 0, frames: 0, stats: runtimeState.perfStats, started: false });
+  useLayoutEffect(() => {
+    const previous = info.autoReset;
+    info.autoReset = false;
+    return () => { info.autoReset = previous; };
+  }, [info]);
+
+  // Read the previous complete frame before the composer starts its next set of passes.
+  useFrame((_, delta) => {
+    const interval = sample.current;
+    if (!interval.started || interval.stats !== runtimeState.perfStats) {
+      interval.started = true;
+      interval.stats = runtimeState.perfStats;
+      interval.seconds = interval.frames = 0;
+      info.reset();
+      return;
+    }
+    interval.seconds += delta;
+    interval.frames++;
+    if (interval.seconds >= 0.25) {
+      const { render, memory } = info;
+      Object.assign(interval.stats, {
+        fps: Math.round(interval.frames / interval.seconds),
+        drawCalls: render.calls, triangles: render.triangles,
+        geometries: memory.geometries, textures: memory.textures,
+      });
+      interval.seconds = interval.frames = 0;
+    }
+    info.reset();
+  }, -2);
+  return null;
+}
+
 function GameWorld(levelOptions: SceneLevelOptions) {
   const isPlaying = useGameStore((state) => state.mode === 'PLAYING');
   return (
@@ -61,6 +97,7 @@ export function SceneRoot({
         <Canvas shadows dpr={[1, 1.5]} gl={rendererOptions}
           camera={{ fov: 61, near: 0.055, far: 55 }}>
           <Suspense fallback={null}>
+            <PerfSampler />
             <GameWorld glbUrl={glbUrl} lightMapUrl={lightMapUrl} ktx2TranscoderPath={ktx2TranscoderPath} />
             <PostFX />
           </Suspense>

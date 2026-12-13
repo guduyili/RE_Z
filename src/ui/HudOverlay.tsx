@@ -16,8 +16,57 @@ function drawDamageFlash(element: HTMLDivElement | null, pulse: number): void {
   if (element.style.opacity !== opacity) element.style.opacity = opacity;
 }
 
+interface HitMarkerDisplay {
+  hit: typeof runtimeState.lastHitMarker;
+  shownAtMs: number;
+}
+
+function drawHitMarker(element: HTMLDivElement | null, display: HitMarkerDisplay): void {
+  if (!element) return;
+  const hit = runtimeState.lastHitMarker;
+  const now = performance.now();
+  if (!hit?.hitZone) {
+    display.hit = null;
+  } else if (hit !== display.hit) {
+    display.hit = hit;
+    // Anchor fade to the first painted frame so slow frames (>240ms) never skip hit feedback completely.
+    display.shownAtMs = now - hit.atMs < 2_000 ? now : -Infinity;
+  }
+  const age = display.hit ? now - display.shownAtMs : Infinity;
+  if (!display.hit?.hitZone || age >= 240) {
+    if (!element.hidden) {
+      element.hidden = true;
+      delete element.dataset.zone;
+    }
+    return;
+  }
+  const opacity = 1 - age / 240;
+  element.dataset.zone = display.hit.hitZone;
+  element.style.opacity = String(opacity);
+  element.style.transform = `translate(-50%, -50%) scale(${0.88 + opacity * 0.34})`;
+  element.hidden = false;
+}
+
+function drawCrosshair(element: HTMLDivElement | null, needsLock: boolean): void {
+  if (!element) return;
+  const { isAiming, isFocused, isPointerLocked, crosshairRadiusPx, weaponKick } = runtimeState;
+  element.hidden = !isAiming || (!isPointerLocked && needsLock);
+  element.style.setProperty('--radius', `${(crosshairRadiusPx + 7 * weaponKick).toFixed(2)}px`);
+  element.dataset.focused = String(isFocused);
+}
+
+function drawShoveCooldown(meter: HTMLSpanElement | null, label: HTMLSpanElement | null): void {
+  const { shoveCooldownRemaining } = runtimeState;
+  const progress = 1 - shoveCooldownRemaining / EMERGENCY_SHOVE.cooldownSec;
+  if (meter) meter.style.transform = `scaleX(${progress})`;
+  if (!label) return;
+  const text = shoveCooldownRemaining > 0 ? `${shoveCooldownRemaining.toFixed(1)} 秒` : '就绪';
+  if (label.textContent !== text) label.textContent = text;
+}
+
 function useRuntimeHud(scheme: ReturnType<typeof selectEffectiveControlScheme>) {
   const needsLock = requiresPointerLock(scheme);
+  const hitMarker = useRef<HTMLDivElement>(null);
   const crosshair = useRef<HTMLDivElement>(null);
   const cooldown = useRef<HTMLSpanElement>(null);
   const cooldownText = useRef<HTMLSpanElement>(null);
@@ -29,21 +78,13 @@ function useRuntimeHud(scheme: ReturnType<typeof selectEffectiveControlScheme>) 
   useEffect(() => {
     let frame = 0;
     let nextInteractionCheck = 0;
+    const hitDisplay: HitMarkerDisplay = { hit: null, shownAtMs: -Infinity };
     const draw = (now: number) => {
-      const { isAiming, isFocused, crosshairRadiusPx, shoveCooldownRemaining, reloadCooldownRemaining,
-        pointerLockNeedsClick, isPointerLocked, weaponKick, playerHurtFlash } = runtimeState;
+      const { reloadCooldownRemaining, pointerLockNeedsClick, playerHurtFlash } = runtimeState;
+      drawHitMarker(hitMarker.current, hitDisplay);
       drawDamageFlash(damageFlash.current, playerHurtFlash);
-      if (crosshair.current) {
-        crosshair.current.hidden = !isAiming || (!isPointerLocked && needsLock);
-        crosshair.current.style.setProperty('--radius', `${(crosshairRadiusPx + 7 * weaponKick).toFixed(2)}px`);
-        crosshair.current.dataset.focused = String(isFocused);
-      }
-      const progress = 1 - shoveCooldownRemaining / EMERGENCY_SHOVE.cooldownSec;
-      if (cooldown.current) cooldown.current.style.transform = `scaleX(${progress})`;
-      if (cooldownText.current) {
-        const text = shoveCooldownRemaining > 0 ? `${shoveCooldownRemaining.toFixed(1)} 秒` : '就绪';
-        if (cooldownText.current.textContent !== text) cooldownText.current.textContent = text;
-      }
+      drawCrosshair(crosshair.current, needsLock);
+      drawShoveCooldown(cooldown.current, cooldownText.current);
       if (reload.current) reload.current.hidden = reloadCooldownRemaining === 0;
       if (lockPrompt.current) lockPrompt.current.hidden = !needsLock || !pointerLockNeedsClick;
       if (interaction.current && now >= nextInteractionCheck) {
@@ -59,7 +100,20 @@ function useRuntimeHud(scheme: ReturnType<typeof selectEffectiveControlScheme>) 
     return () => cancelAnimationFrame(frame);
   }, [needsLock, scheme]);
 
-  return { crosshair, cooldown, cooldownText, lockPrompt, interaction, reload, damageFlash };
+  return { hitMarker, crosshair, cooldown, cooldownText, lockPrompt, interaction, reload, damageFlash };
+}
+
+function Reticle({ refs }: { refs: ReturnType<typeof useRuntimeHud> }) {
+  return (
+    <>
+      <div className="hud-crosshair" ref={refs.crosshair} aria-hidden="true" hidden>
+        <i /><i /><i /><i />
+      </div>
+      <div className="hud-hit-marker" data-testid="hud-hit-marker" ref={refs.hitMarker} aria-hidden="true" hidden>
+        <i /><i /><i /><i />
+      </div>
+    </>
+  );
 }
 
 function PlayingHud({ refs, scheme }: {
@@ -78,9 +132,7 @@ function PlayingHud({ refs, scheme }: {
 
   return (
     <>
-      <div className="hud-crosshair" ref={refs.crosshair} aria-hidden="true" hidden>
-        <i /><i /><i /><i />
-      </div>
+      <Reticle refs={refs} />
       <div className="hud-left">
         <div className="hud-room"><span>{room}</span> {ROOMS[room].name}</div>
         <div className="hud-health" data-status={status}>

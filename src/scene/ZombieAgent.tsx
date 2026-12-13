@@ -13,7 +13,7 @@ import type { ZombieRuntime } from '../engine/zombieCombat';
 import { useGameStore } from '../store/useGameStore';
 import { syncZombieCollider } from './zombieActions';
 import { createZombieModelInstance, loadZombieGlbTemplate, resolveZombieGlbUrl } from './zombieModelLoader';
-import { attachZombieHitZones, createWhiteboxZombieRig } from './zombieRig';
+import { attachZombieHitZones, batchZombieCostume, createWhiteboxZombieRig } from './zombieRig';
 
 function createRig(id: ZombieId) {
   const root = createWhiteboxZombieRig(ZOMBIES[id].isSupervisor);
@@ -24,12 +24,8 @@ function createRig(id: ZombieId) {
     root, hips: bone('Hips'), spine: bone('Spine1'), head: bone('Head'),
     leftLeg: bone('LeftLeg'), rightLeg: bone('RightLeg'), leftShin: bone('LeftShin'), rightShin: bone('RightShin'),
     leftArm: bone('LeftArm'), rightArm: bone('RightArm'),
-    hitMaterials: [] as MeshStandardMaterial[],
+    costume: batchZombieCostume(root),
   };
-  for (const mesh of [...(rig.spine?.children ?? []), ...(rig.head?.children ?? [])]) {
-    if (!(mesh instanceof Mesh) || !(mesh.material instanceof MeshStandardMaterial)) continue;
-    rig.hitMaterials.push(mesh.material);
-  }
   return rig;
 }
 
@@ -106,15 +102,19 @@ function createWhiteboxVisual(id: ZombieId) {
   const rig = createRig(id);
   return {
     root: rig.root,
-    flash: createDamageFlash(rig.hitMaterials),
+    flash: createDamageFlash([rig.costume.hitMaterial]),
     animate: (zombie: ZombieRuntime, delta: number, fresh: boolean) => {
       updateRig(rig, zombie, fresh ? 1 : 1 - Math.exp(-20 * delta));
+      rig.costume.update();
     },
-    dispose: () => rig.root.traverse((object) => {
-      if (!(object instanceof Mesh)) return;
-      object.geometry.dispose();
-      for (const material of Array.isArray(object.material) ? object.material : [object.material]) material.dispose();
-    }),
+    dispose() {
+      rig.costume.dispose();
+      rig.root.traverse((object) => {
+        if (!(object instanceof Mesh)) return;
+        object.geometry.dispose();
+        for (const material of Array.isArray(object.material) ? object.material : [object.material]) material.dispose();
+      });
+    },
   };
 }
 
