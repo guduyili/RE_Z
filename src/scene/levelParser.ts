@@ -1,6 +1,6 @@
 import { Box3, Euler, InstancedMesh, Mesh, Quaternion, SRGBColorSpace, Vector3 } from 'three';
 import type { Material, Object3D, Texture } from 'three';
-import { DOORS, ROOMS } from '../config/level';
+import { DOORS, ROOMS, WALL_THICKNESS } from '../config/level';
 import type { Vec3 } from '../config/level';
 import { ZOMBIE_IDS } from '../config/zombies';
 
@@ -93,12 +93,15 @@ function classifyMesh(mesh: Mesh, root: Object3D, level: ParsedBlenderLevel): vo
     mesh.raycast = () => {};
     return;
   }
+  if (branchMarker(mesh, root, (name) => name === 'NAV_WALKABLE')) {
+    mesh.visible = false;
+    mesh.raycast = () => {};
+    if (isOutsideSafeRoom(worldBounds(mesh))) level.walkableMeshes.push(mesh);
+    return;
+  }
   if (mesh.visible) {
     mesh.castShadow = !isSmallDecoration(mesh, root);
     mesh.receiveShadow = true;
-  }
-  if (branchMarker(mesh, root, (name) => name === 'NAV_WALKABLE') && isOutsideSafeRoom(worldBounds(mesh))) {
-    level.walkableMeshes.push(mesh);
   }
 }
 
@@ -140,6 +143,21 @@ export function parseBlenderLevel(root: Object3D): ParsedBlenderLevel {
     classifyAnchor(node, parsed);
   });
   return parsed;
+}
+
+type NavigationSource = NonNullable<Parameters<typeof import('../engine/navmesh').createZombieNavMesh>[0]>;
+
+export function importedNavigation(level: ParsedBlenderLevel): NavigationSource {
+  const doors = DOORS.flatMap((door): NavigationSource['doors'][number][] => {
+    const anchor = level.doors[door.id];
+    if (!anchor || door.id === 'DOOR_EXIT_R01') return [];
+    const [x, y, z] = anchor.position;
+    return [{
+      id: door.id, position: [x, y + door.height / 2, z], yaw: anchor.yaw,
+      size: [door.width, door.height, WALL_THICKNESS],
+    }];
+  });
+  return { walkableMeshes: level.walkableMeshes, doors };
 }
 
 function hasLightmap(material: Material): material is Material & { lightMap: Texture | null; lightMapIntensity: number } {

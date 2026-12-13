@@ -1,6 +1,7 @@
 import { AnimationMixer, Bone, Box3, LoopOnce, Matrix4, Mesh, Object3D, SkinnedMesh, Vector3 } from 'three';
-import type { AnimationAction, AnimationClip } from 'three';
+import type { AnimationAction, AnimationClip, WebGLRenderer } from 'three';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
+import { KTX2Loader } from 'three/addons/loaders/KTX2Loader.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
 import { optionalLevelAsset } from '../schemas/blenderLevel';
@@ -177,10 +178,15 @@ export function createPropCollection(source: Object3D) {
 
 export type AssetBuilder<T> = (scene: Object3D, animations: readonly AnimationClip[]) => T;
 
-export async function loadOptionalGlb<T extends { dispose(): void }>(value: unknown, build: AssetBuilder<T>) {
+export async function loadOptionalGlb<T extends { dispose(): void }>(
+  value: unknown, build: AssetBuilder<T>, renderer?: WebGLRenderer, transcoder?: string,
+) {
   const url = optionalLevelAsset(value);
   if (!url) return;
-  const gltf = await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(url);
+  const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
+  const ktx = renderer && transcoder ? new KTX2Loader().setTranscoderPath(transcoder).detectSupport(renderer) : undefined;
+  if (ktx) loader.setKTX2Loader(ktx);
+  const gltf = await loader.loadAsync(url).finally(() => ktx?.dispose());
   try {
     prepareRenderScene(gltf.scene);
     if (!gltf.scene.getObjectByProperty('isMesh', true)) {

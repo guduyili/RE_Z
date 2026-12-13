@@ -25,6 +25,8 @@ blob-report/
 *.swp
 *.swo
 
-# Blender temporary backups
+# Blender temporary backups & raw unoptimized exports
 *.blend1
 *.blend2
+assets-raw/
+**/__pycache__/

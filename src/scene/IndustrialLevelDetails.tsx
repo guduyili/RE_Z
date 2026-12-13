@@ -2,7 +2,7 @@ import { DoubleSide } from 'three';
 import type { Texture } from 'three';
 import { useGameStore } from '../store/useGameStore';
 
-function CabinetIndicators() {
+export function CabinetIndicators() {
   const powered = useGameStore((state) => state.flags.powerRestored);
   return (
     <group name="应急枪柜电源指示灯" position={[4.348, 1.7, -2.2]}>

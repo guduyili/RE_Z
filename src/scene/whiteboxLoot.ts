@@ -1,3 +1,4 @@
+import { PROPS, SAFE_CONTENTS_R03, WALKIE_R02 } from '../config/level';
 import { audioManager } from '../audio/AudioManager';
 import { WEAPONS } from '../config/combat';
 import { ITEMS } from '../config/items';
@@ -14,6 +15,15 @@ export function propHasLoot(
 ): boolean {
   return prop.loot?.some((drop) =>
     isLootRemaining(lootSourceId(prop.lootSource ?? prop.id, drop), collectedIds, returnedLoot)) ?? false;
+}
+
+export function visibleLevelProps(
+  safeOpened: boolean, collected: readonly string[], returned: Record<string, PendingPickup>,
+): Prop[] {
+  return PROPS.filter((prop) => {
+    if (prop.solid || prop.id === WALKIE_R02.id || (prop.id === SAFE_CONTENTS_R03.id && !safeOpened)) return false;
+    return !prop.loot || propHasLoot(prop, collected, returned);
+  });
 }
 
 function pickupBlocked(): boolean {

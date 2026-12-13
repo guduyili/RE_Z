@@ -1,3 +1,4 @@
+import { ASSET_URLS } from '../config/assetUrls';
 import { useEffect, useImperativeHandle, useLayoutEffect, useState } from 'react';
 import type { Ref } from 'react';
 import { BoxGeometry, CylinderGeometry, Group, MathUtils, Mesh, MeshStandardMaterial, Vector3 } from 'three';
@@ -174,8 +175,8 @@ export function WeaponRig({ ref, handAnchor, externalPlayer }: {
   ref: Ref<WeaponRigHandle>; handAnchor?: Object3D; externalPlayer: boolean;
 }) {
   const [rig] = useState(createRig);
-  useWeaponModel(rig, 'wpn_pistol', import.meta.env.VITE_PISTOL_GLB_URL);
-  useWeaponModel(rig, 'wpn_shotgun', import.meta.env.VITE_SHOTGUN_GLB_URL);
+  useWeaponModel(rig, 'wpn_pistol', ASSET_URLS.pistol);
+  useWeaponModel(rig, 'wpn_shotgun', ASSET_URLS.shotgun);
   useLayoutEffect(() => {
     for (const child of rig.arm.children) {
       if (child instanceof Mesh) child.visible = !externalPlayer;

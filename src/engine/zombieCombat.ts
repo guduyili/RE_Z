@@ -34,7 +34,7 @@ export function createZombieRuntime(id: ZombieId, snapshot?: ZombieSnapshot): Zo
   const { hp, spawned, awake } = snapshot ?? { ...config, hp: config.maxHp };
   const state = hp === 0 ? 'DEAD' : awake ? 'IDLE' : 'PLAY_DEAD';
   return {
-    id, hp, spawned, awake, position: { x, y, z }, yaw: 0, state,
+    id, hp, spawned, awake, position: { x, y, z }, yaw: config.yaw, state,
     stateRemaining: 0, attackCooldown: ZOMBIE_TIMING.initialGrace, kneeStagger: 0,
     blockingRadius: spawned ? getZombieBlockingRadius(state) : 0, damagePulse: 0, gaitPhase: 0, needsRise: false,
   };

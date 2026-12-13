@@ -33,7 +33,10 @@ npm run test:e2e
 # 生产构建
 npm run build
 
-# 压缩 Blender 导出的 GLB 资产（assets-raw/*.glb -> public/assets/*.glb）
+# 使用本机 Blender 5.3.1 一键构建并压缩冷库 GLB + Cycles uv1 光照图（< 25MB）
+bash scripts/build-blender-assets.sh
+
+# 仅压缩 Blender 导出的 GLB 资产（assets-raw/*.glb -> public/assets/*.glb）
 npm run assets:optimize
 ```
 
@@ -47,3 +50,4 @@ npm run assets:optimize
 - [x] v1.1 打击感升级：持枪双武器 3D 模型、枪口 Bloom 火光与曳光、32 发墙面法线弹孔池、血雾粒子、后坐力/受击红屏与键位引导
 - [x] v1.2 操作适配与视觉完善：Mac 触控板（`Q` 切换举枪 / `J` 开火 / 方向键与拖动转向）与多指触屏虚拟控制层、低开销暗室 IBL 反射与小件去阴影、Mixamo `.glb` `AnimationMixer` 加载器、B2 手绘红蓝平面地图（`M` 键）
 - [x] v1.3 资产管线与沉浸升级：主角/双武器/道具 `.glb` 热替换加载器与防寒工装升级、程序化丧尸合批降 Draw Call、真实门开启动画（铰链推开/电动滑移/卷帘门）、准星三部位命中反馈与 `F3` WebGL 性能预算监控
+- [x] v1.4 Codex × Blender 5.3.1 自动化冷库实装：`scripts/blender/` 模块化建房与 24 件硬表面道具、7 套烘焙 PBR 湿水泥/瓷砖/锈钢/冰霜贴图、Cycles `uv1` 常驻 AO + R04 暖红光照图烘焙、Meshopt + WebP 压缩（`2.92 MB / 25 MB`）与默认加载全量 17 条 Chromium E2E 实测通过

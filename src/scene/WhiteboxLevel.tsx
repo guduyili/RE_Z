@@ -1,9 +1,10 @@
+import { ASSET_URLS } from '../config/assetUrls';
 import { useFrame } from '@react-three/fiber';
 import { useEffect, useRef, useState } from 'react';
 import { CanvasTexture, SRGBColorSpace } from 'three';
 import type { Group, Mesh, MeshBasicMaterial, MeshStandardMaterial, Object3D } from 'three';
 import { CuboidCollider, RigidBody } from '@react-three/rapier';
-import { DOORS, getDoorPanel, LEVEL_BOXES, PROPS, SAFE_CONTENTS_R03, SAMPLE_CLUES, SHOT_SURFACES_NAME, TARGETS, WALKIE_R02 } from '../config/level';
+import { DOORS, getDoorPanel, LEVEL_BOXES, PROPS, SAMPLE_CLUES, SHOT_SURFACES_NAME, TARGETS, WALKIE_R02 } from '../config/level';
 import type { HitZone } from '../config/combat';
 import { getDoorTransform, stepDoorOpenProgress } from '../engine/doorAnimation';
 import { runtimeState } from '../engine/runtimeState';
@@ -12,13 +13,13 @@ import { useGameStore } from '../store/useGameStore';
 import { useInventoryStore } from '../store/useInventoryStore';
 import { createPropCollection } from './characterAssetLoader';
 import { useOptionalGlb } from './useOptionalGlb';
-import { IndustrialLevelDetails } from './IndustrialLevelDetails';
+import { CabinetIndicators, IndustrialLevelDetails } from './IndustrialLevelDetails';
 import { createArchitectureBatches, createIndustrialDetailBatches, industrialBoxGeometry } from './industrialGeometry';
 import type { IndustrialFinish } from './industrialGeometry';
 import { createDragStainTexture, createProceduralMaterials } from './proceduralMaterials';
 import type { PbrTextures } from './proceduralMaterials';
 import type { ParsedBlenderLevel } from './levelParser';
-import { propHasLoot } from './whiteboxLoot';
+import { visibleLevelProps } from './whiteboxLoot';
 import { isDoorOpen } from './whiteboxInteractions';
 
 interface BoxProps {
@@ -123,14 +124,14 @@ export function LevelDoors({ steel, anchors }: { steel?: PbrTextures; anchors?: 
   });
 }
 
-function WalkieMarker() {
+function WalkieMarker({ template }: { template?: Object3D }) {
   const indicator = useRef<MeshStandardMaterial>(null);
   useFrame(({ clock }) => {
     if (indicator.current) indicator.current.emissiveIntensity = 0.18 + 2.4 * (0.5 + 0.5 * Math.sin(clock.elapsedTime * 6)) ** 5;
   });
   return (
     <group name={WALKIE_R02.id} position={WALKIE_R02.position}>
-      <Box name="对讲机外壳" position={[0, 0, 0]} size={WALKIE_R02.size} color={WALKIE_R02.color} castShadow={false} />
+      <Box template={template} name="对讲机外壳" position={[0, 0, 0]} size={WALKIE_R02.size} color={WALKIE_R02.color} castShadow={false} />
       <mesh position={[0.06, 0.097, -0.08]} receiveShadow castShadow={false}>
         <boxGeometry args={[0.07, 0.015, 0.04]} />
         <meshStandardMaterial ref={indicator} color="#9fb187" emissive="#bad174" />
@@ -179,10 +180,7 @@ function WhiteboxMarkers({ frost, templates }: { frost?: PbrTextures; templates?
   const collected = useGameStore((state) => state.flags.collectedLootIds);
   const safeOpened = useGameStore((state) => state.flags.r03SafeOpened);
   const returned = useInventoryStore((state) => state.returnedLoot);
-  const visible = PROPS.filter((prop) => {
-    if (prop.solid || prop.id === WALKIE_R02.id || (prop.id === SAFE_CONTENTS_R03.id && !safeOpened)) return false;
-    return !prop.loot || propHasLoot(prop, collected, returned);
-  });
+  const visible = visibleLevelProps(safeOpened, collected, returned);
   return (
     <>
       {visible.map((prop) => (
@@ -191,9 +189,7 @@ function WhiteboxMarkers({ frost, templates }: { frost?: PbrTextures; templates?
           castShadow={!(prop.loot || prop.documentId || prop.adaptive || prop.id === 'PROP_SAVEBOOK_R04')}
           surface={prop.id === 'PROP_FUSEBOX_R05' ? frost : undefined} />
       ))}
-      {templates?.has(WALKIE_R02.id)
-        ? <Box name={WALKIE_R02.id} {...WALKIE_R02} template={templates.get(WALKIE_R02.id)} />
-        : <WalkieMarker />}
+      <WalkieMarker template={templates?.get(WALKIE_R02.id)} />
       <SampleSign text="封锁令 · 未发出" position={[5.7, 1.74, -10.91]} notice />
       {Object.values(SAMPLE_CLUES).map(({ text, position }) => <SampleSign key={text} text={text} position={position} />)}
     </>
@@ -214,15 +210,13 @@ function IndustrialMaterial({ finish, textures }: { finish: IndustrialFinish; te
 }
 
 function createWhiteboxLook() {
-  const materials = createProceduralMaterials();
   const architecture = createArchitectureBatches();
   const details = createIndustrialDetailBatches();
   const stain = createDragStainTexture();
   return {
-    materials, architecture, details, stain,
+    architecture, details, stain,
     dispose() {
       for (const { geometry } of [...architecture, ...details]) geometry.dispose();
-      materials.dispose();
       stain.dispose();
     },
   };
@@ -253,9 +247,10 @@ function TargetMarkers() {
 
 const solidProps = PROPS.filter(({ solid }) => solid);
 
-export function WhiteboxLevel() {
+type Materials = ReturnType<typeof createProceduralMaterials>;
+
+function WhiteboxStructure({ materials, children }: { materials?: Materials; children: React.ReactNode }) {
   const look = useWhiteboxLook();
-  const templates = useOptionalGlb(import.meta.env.VITE_PROPS_GLB_URL, createPropCollection)?.templates;
   return (
     <>
       <group name={SHOT_SURFACES_NAME}>
@@ -264,22 +259,49 @@ export function WhiteboxLevel() {
             <CuboidCollider key={id} position={position} args={halfExtents(size)} />
           ))}
         </RigidBody>
-        {look?.architecture.map(({ finish, geometry, castShadow }) => (
+        {materials && look?.architecture.map(({ finish, geometry, castShadow }) => (
           <mesh key={finish} geometry={geometry} receiveShadow castShadow={castShadow}>
-            <IndustrialMaterial finish={finish} textures={look.materials[finish]} />
+            <IndustrialMaterial finish={finish} textures={materials[finish]} />
           </mesh>
         ))}
-        {solidProps.map((prop) => <Box key={prop.id} name={prop.id} template={templates?.get(prop.id)} {...prop} />)}
-        <LevelDoors steel={look?.materials.steel} />
-        <WhiteboxMarkers templates={templates} frost={look?.materials.frost} />
-        <TargetMarkers />
+        {children}
       </group>
-      {look?.details.map(({ finish, geometry }) => (
+      {materials && look?.details.map(({ finish, geometry }) => (
         <mesh key={finish} geometry={geometry} receiveShadow>
-          <IndustrialMaterial finish={finish} textures={look.materials[finish]} />
+          <IndustrialMaterial finish={finish} textures={materials[finish]} />
         </mesh>
       ))}
       {look && <IndustrialLevelDetails stain={look.stain} />}
+    </>
+  );
+}
+
+interface LevelProps {
+  children?: React.ReactNode;
+  anchors?: ParsedBlenderLevel['doors'];
+}
+
+export function LevelWithInteractions({ children, anchors }: LevelProps) {
+  const [materials, setMaterials] = useState<Materials>();
+  useEffect(() => {
+    const assets = createProceduralMaterials();
+    setMaterials(assets);
+    return () => assets.dispose();
+  }, []);
+  const templates = useOptionalGlb(ASSET_URLS.props, createPropCollection)?.templates;
+  const interactions = (
+    <>
+      {solidProps.map((prop) => <Box key={prop.id} name={prop.id} template={templates?.get(prop.id)} {...prop} />)}
+      <LevelDoors anchors={anchors} steel={materials?.steel} />
+      <WhiteboxMarkers templates={templates} frost={materials?.frost} />
+      <TargetMarkers />
+    </>
+  );
+  if (!children) return <WhiteboxStructure materials={materials}>{interactions}</WhiteboxStructure>;
+  return (
+    <>
+      <group name={SHOT_SURFACES_NAME}>{children}{interactions}</group>
+      <CabinetIndicators />
     </>
   );
 }

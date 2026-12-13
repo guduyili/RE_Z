@@ -1,0 +1,2311 @@
+{
+  "rooms": {
+    "R01": {
+      "name": "检疫接待厅",
+      "areas": [
+        {
+          "minX": -5,
+          "maxX": 5,
+          "minZ": -4,
+          "maxZ": 4
+        }
+      ],
+      "entry": [
+        0,
+        0.94,
+        1.3
+      ],
+      "floor": "#344249",
+      "wall": "#566870"
+    },
+    "R02": {
+      "name": "样本处理回廊",
+      "areas": [
+        {
+          "minX": -8,
+          "maxX": -5,
+          "minZ": -7,
+          "maxZ": 4
+        },
+        {
+          "minX": -13,
+          "maxX": -8,
+          "minZ": -7,
+          "maxZ": -4.4
+        }
+      ],
+      "entry": [
+        -6.5,
+        0.94,
+        2.4
+      ],
+      "floor": "#343f3c",
+      "wall": "#5c6961"
+    },
+    "R03": {
+      "name": "档案与值班室",
+      "areas": [
+        {
+          "minX": -11,
+          "maxX": -3,
+          "minZ": -14,
+          "maxZ": -7
+        }
+      ],
+      "entry": [
+        -6.5,
+        0.94,
+        -8.4
+      ],
+      "floor": "#44403a",
+      "wall": "#6b6254"
+    },
+    "R04": {
+      "name": "胶片暗房",
+      "areas": [
+        {
+          "minX": -20,
+          "maxX": -13,
+          "minZ": -10,
+          "maxZ": -2
+        }
+      ],
+      "entry": [
+        -14.5,
+        0.94,
+        -5.7
+      ],
+      "floor": "#4a342e",
+      "wall": "#674640"
+    },
+    "R05": {
+      "name": "备用冷机配电室",
+      "areas": [
+        {
+          "minX": 5,
+          "maxX": 12,
+          "minZ": -4,
+          "maxZ": 4
+        }
+      ],
+      "entry": [
+        6.5,
+        0.94,
+        1.5
+      ],
+      "floor": "#39494e",
+      "wall": "#53717b"
+    },
+    "R06": {
+      "name": "主任办公室与冷库前厅",
+      "areas": [
+        {
+          "minX": 0,
+          "maxX": 12,
+          "minZ": -11,
+          "maxZ": -4
+        }
+      ],
+      "entry": [
+        8.5,
+        0.94,
+        -5.5
+      ],
+      "floor": "#46464a",
+      "wall": "#686370"
+    }
+  },
+  "roomHeight": 3.2,
+  "wallThickness": 0.16,
+  "levelBoxes": [
+    {
+      "id": "floor-0",
+      "position": [
+        0,
+        -0.08,
+        0
+      ],
+      "size": [
+        10,
+        0.16,
+        8
+      ],
+      "kind": "floor",
+      "color": "#344249"
+    },
+    {
+      "id": "ceiling-0",
+      "position": [
+        0,
+        3.2800000000000002,
+        0
+      ],
+      "size": [
+        10,
+        0.16,
+        8
+      ],
+      "kind": "ceiling",
+      "color": "#384347"
+    },
+    {
+      "id": "floor-1",
+      "position": [
+        -6.5,
+        -0.08,
+        -1.5
+      ],
+      "size": [
+        3,
+        0.16,
+        11
+      ],
+      "kind": "floor",
+      "color": "#343f3c"
+    },
+    {
+      "id": "ceiling-1",
+      "position": [
+        -6.5,
+        3.2800000000000002,
+        -1.5
+      ],
+      "size": [
+        3,
+        0.16,
+        11
+      ],
+      "kind": "ceiling",
+      "color": "#384347"
+    },
+    {
+      "id": "floor-2",
+      "position": [
+        -10.5,
+        -0.08,
+        -5.7
+      ],
+      "size": [
+        5,
+        0.16,
+        2.5999999999999996
+      ],
+      "kind": "floor",
+      "color": "#343f3c"
+    },
+    {
+      "id": "ceiling-2",
+      "position": [
+        -10.5,
+        3.2800000000000002,
+        -5.7
+      ],
+      "size": [
+        5,
+        0.16,
+        2.5999999999999996
+      ],
+      "kind": "ceiling",
+      "color": "#384347"
+    },
+    {
+      "id": "floor-3",
+      "position": [
+        -7,
+        -0.08,
+        -10.5
+      ],
+      "size": [
+        8,
+        0.16,
+        7
+      ],
+      "kind": "floor",
+      "color": "#44403a"
+    },
+    {
+      "id": "ceiling-3",
+      "position": [
+        -7,
+        3.2800000000000002,
+        -10.5
+      ],
+      "size": [
+        8,
+        0.16,
+        7
+      ],
+      "kind": "ceiling",
+      "color": "#384347"
+    },
+    {
+      "id": "floor-4",
+      "position": [
+        -16.5,
+        -0.08,
+        -6
+      ],
+      "size": [
+        7,
+        0.16,
+        8
+      ],
+      "kind": "floor",
+      "color": "#4a342e"
+    },
+    {
+      "id": "ceiling-4",
+      "position": [
+        -16.5,
+        3.2800000000000002,
+        -6
+      ],
+      "size": [
+        7,
+        0.16,
+        8
+      ],
+      "kind": "ceiling",
+      "color": "#384347"
+    },
+    {
+      "id": "floor-5",
+      "position": [
+        8.5,
+        -0.08,
+        0
+      ],
+      "size": [
+        7,
+        0.16,
+        8
+      ],
+      "kind": "floor",
+      "color": "#39494e"
+    },
+    {
+      "id": "ceiling-5",
+      "position": [
+        8.5,
+        3.2800000000000002,
+        0
+      ],
+      "size": [
+        7,
+        0.16,
+        8
+      ],
+      "kind": "ceiling",
+      "color": "#384347"
+    },
+    {
+      "id": "floor-6",
+      "position": [
+        6,
+        -0.08,
+        -7.5
+      ],
+      "size": [
+        12,
+        0.16,
+        7
+      ],
+      "kind": "floor",
+      "color": "#46464a"
+    },
+    {
+      "id": "ceiling-6",
+      "position": [
+        6,
+        3.2800000000000002,
+        -7.5
+      ],
+      "size": [
+        12,
+        0.16,
+        7
+      ],
+      "kind": "ceiling",
+      "color": "#384347"
+    },
+    {
+      "id": "wall-x--4--5",
+      "position": [
+        -4,
+        1.6,
+        -4
+      ],
+      "size": [
+        2,
+        3.2,
+        0.16
+      ],
+      "kind": "wall",
+      "color": "#566870"
+    },
+    {
+      "id": "wall-x--4--3",
+      "position": [
+        -1.5,
+        1.6,
+        -4
+      ],
+      "size": [
+        3,
+        3.2,
+        0.16
+      ],
+      "kind": "wall",
+      "color": "#566870"
+    },
+    {
+      "id": "wall-x--4-0",
+      "position": [
+        0.55,
+        1.6,
+        -4
+      ],
+      "size": [
+        1.1,
+        3.2,
+        0.16
+      ],
+      "kind": "wall",
+      "color": "#686370"
+    },
+    {
+      "id": "wall-x--4-1.1",
+      "position": [
+        2.2,
+        2.7,
+        -4
+      ],
+      "size": [
+        2.2,
+        1,
+        0.16
+      ],
+      "kind": "wall",
+      "color": "#686370"
+    },
+    {
+      "id": "wall-x--4-3.3000000000000003",
+      "position": [
+        4.15,
+        1.6,
+        -4
+      ],
+      "size": [
+        1.6999999999999997,
+        3.2,
+        0.16
+      ],
+      "kind": "wall",
+      "color": "#686370"
+    },
+    {
+      "id": "wall-x--4-5",
+      "position": [
+        6.2,
+        1.6,
+        -4
+      ],
+      "size": [
+        2.4000000000000004,
+        3.2,
+        0.16
+      ],
+      "kind": "wall",
+      "color": "#686370"
+    },
+    {
+      "id": "wall-x--4-7.4",
+      "position": [
+        8.5,
+        2.7,
+        -4
+      ],
+      "size": [
+        2.1999999999999993,
+        1,
+        0.16
+      ],
+      "kind": "wall",
+      "color": "#686370"
+    },
+    {
+      "id": "wall-x--4-9.6",
+      "position": [
+        10.8,
+        1.6,
+        -4
+      ],
+      "size": [
+        2.4000000000000004,
+        3.2,
+        0.16
+      ],
+      "kind": "wall",
+      "color": "#686370"
+    },
+    {
+      "id": "wall-x-4--8",
+      "position": [
+        -6.5,
+        1.6,
+        4
+      ],
+      "size": [
+        3,
+        3.2,
+        0.16
+      ],
+      "kind": "wall",
+      "color": "#5c6961"
+    },
+    {
+      "id": "wall-x-4--5",
+      "position": [
+        -4,
+        1.6,
+        4
+      ],
+      "size": [
+        2,
+        3.2,
+        0.16
+      ],
+      "kind": "wall",
+      "color": "#566870"
+    },
+    {
+      "id": "wall-x-4--3",
+      "position": [
+        -1.5,
+        1.6,
+        4
+      ],
+      "size": [
+        3,
+        3.2,
+        0.16
+      ],
+      "kind": "wall",
+      "color": "#566870"
+    },
+    {
+      "id": "wall-x-4-0",
+      "position": [
+        0.8,
+        1.6,
+        4
+      ],
+      "size": [
+        1.6,
+        3.2,
+        0.16
+      ],
+      "kind": "wall",
+      "color": "#566870"
+    },
+    {
+      "id": "wall-x-4-1.6",
+      "position": [
+        2.7,
+        2.7,
+        4
+      ],
+      "size": [
+        2.2,
+        1,
+        0.16
+      ],
+      "kind": "wall",
+      "color": "#566870"
+    },
+    {
+      "id": "wall-x-4-3.8000000000000003",
+      "position": [
+        4.4,
+        1.6,
+        4
+      ],
+      "size": [
+        1.1999999999999997,
+        3.2,
+        0.16
+      ],
+      "kind": "wall",
+      "color": "#566870"
+    },
+    {
+      "id": "wall-x-4-5",
+      "position": [
+        8.5,
+        1.6,
+        4
+      ],
+      "size": [
+        7,
+        3.2,
+        0.16
+      ],
+      "kind": "wall",
+      "color": "#53717b"
+    },
+    {
+      "id": "wall-x--7--13",
+      "position": [
+        -12,
+        1.6,
+        -7
+      ],
+      "size": [
+        2,
+        3.2,
+        0.16
+      ],
+      "kind": "wall",
+      "color": "#5c6961"
+    },
+    {
+      "id": "wall-x--7--11",
+      "position": [
+        -9.5,
+        1.6,
+        -7
+      ],
+      "size": [
+        3,
+        3.2,
+        0.16
+      ],
+      "kind": "wall",
+      "color": "#6b6254"
+    },
+    {
+      "id": "wall-x--7--8",
+      "position": [
+        -7.9,
+        1.6,
+        -7
+      ],
+      "size": [
+        0.20000000000000018,
+        3.2,
+        0.16
+      ],
+      "kind": "wall",
+      "color": "#6b6254"
+    },
+    {
+      "id": "wall-x--7--5.2",
+      "position": [
+        -5.1,
+        1.6,
+        -7
+      ],
+      "size": [
+        0.20000000000000018,
+        3.2,
+        0.16
+      ],
+      "kind": "wall",
+      "color": "#6b6254"
+    },
+    {
+      "id": "wall-x--7--5",
+      "position": [
+        -4,
+        1.6,
+        -7
+      ],
+      "size": [
+        2,
+        3.2,
+        0.16
+      ],
+      "kind": "wall",
+      "color": "#6b6254"
+    },
+    {
+      "id": "wall-x--4.4--13",
+      "position": [
+        -12,
+        1.6,
+        -4.4
+      ],
+      "size": [
+        2,
+        3.2,
+        0.16
+      ],
+      "kind": "wall",
+      "color": "#5c6961"
+    },
+    {
+      "id": "wall-x--4.4--11",
+      "position": [
+        -9.5,
+        1.6,
+        -4.4
+      ],
+      "size": [
+        3,
+        3.2,
+        0.16
+      ],
+      "kind": "wall",
+      "color": "#5c6961"
+    },
+    {
+      "id": "wall-x--14--11",
+      "position": [
+        -9.5,
+        1.6,
+        -14
+      ],
+      "size": [
+        3,
+        3.2,
+        0.16
+      ],
+      "kind": "wall",
+      "color": "#6b6254"
+    },
+    {
+      "id": "wall-x--14--8",
+      "position": [
+        -6.5,
+        1.6,
+        -14
+      ],
+      "size": [
+        3,
+        3.2,
+        0.16
+      ],
+      "kind": "wall",
+      "color": "#6b6254"
+    },
+    {
+      "id": "wall-x--14--5",
+      "position": [
+        -4,
+        1.6,
+        -14
+      ],
+      "size": [
+        2,
+        3.2,
+        0.16
+      ],
+      "kind": "wall",
+      "color": "#6b6254"
+    },
+    {
+      "id": "wall-x--10--20",
+      "position": [
+        -16.5,
+        1.6,
+        -10
+      ],
+      "size": [
+        7,
+        3.2,
+        0.16
+      ],
+      "kind": "wall",
+      "color": "#674640"
+    },
+    {
+      "id": "wall-x--2--20",
+      "position": [
+        -16.5,
+        1.6,
+        -2
+      ],
+      "size": [
+        7,
+        3.2,
+        0.16
+      ],
+      "kind": "wall",
+      "color": "#674640"
+    },
+    {
+      "id": "wall-x--11-0",
+      "position": [
+        2.5,
+        1.6,
+        -11
+      ],
+      "size": [
+        5,
+        3.2,
+        0.16
+      ],
+      "kind": "wall",
+      "color": "#686370"
+    },
+    {
+      "id": "wall-x--11-5",
+      "position": [
+        8.5,
+        1.6,
+        -11
+      ],
+      "size": [
+        7,
+        3.2,
+        0.16
+      ],
+      "kind": "wall",
+      "color": "#686370"
+    },
+    {
+      "id": "wall-z--5--7",
+      "position": [
+        -5,
+        1.6,
+        -5.7
+      ],
+      "size": [
+        0.16,
+        3.2,
+        2.5999999999999996
+      ],
+      "kind": "wall",
+      "color": "#5c6961"
+    },
+    {
+      "id": "wall-z--5--4.4",
+      "position": [
+        -5,
+        1.6,
+        -4.2
+      ],
+      "size": [
+        0.16,
+        3.2,
+        0.40000000000000036
+      ],
+      "kind": "wall",
+      "color": "#5c6961"
+    },
+    {
+      "id": "wall-z--5--4",
+      "position": [
+        -5,
+        1.6,
+        -3.8
+      ],
+      "size": [
+        0.16,
+        3.2,
+        0.3999999999999999
+      ],
+      "kind": "wall",
+      "color": "#5c6961"
+    },
+    {
+      "id": "wall-z--5--3.6",
+      "position": [
+        -5,
+        2.7,
+        -2.8
+      ],
+      "size": [
+        0.16,
+        1,
+        1.6
+      ],
+      "kind": "wall",
+      "color": "#5c6961"
+    },
+    {
+      "id": "wall-z--5--2",
+      "position": [
+        -5,
+        2.7,
+        -1.7
+      ],
+      "size": [
+        0.16,
+        1,
+        0.6000000000000001
+      ],
+      "kind": "wall",
+      "color": "#5c6961"
+    },
+    {
+      "id": "wall-z--5--1.4",
+      "position": [
+        -5,
+        1.6,
+        -0.15000000000000002
+      ],
+      "size": [
+        0.16,
+        3.2,
+        2.5
+      ],
+      "kind": "wall",
+      "color": "#5c6961"
+    },
+    {
+      "id": "wall-z--5-3.7",
+      "position": [
+        -5,
+        1.6,
+        3.85
+      ],
+      "size": [
+        0.16,
+        3.2,
+        0.2999999999999998
+      ],
+      "kind": "wall",
+      "color": "#5c6961"
+    },
+    {
+      "id": "wall-z-5--4",
+      "position": [
+        5,
+        1.6,
+        -3
+      ],
+      "size": [
+        0.16,
+        3.2,
+        2
+      ],
+      "kind": "wall",
+      "color": "#566870"
+    },
+    {
+      "id": "wall-z-5--2",
+      "position": [
+        5,
+        1.6,
+        -0.9
+      ],
+      "size": [
+        0.16,
+        3.2,
+        2.2
+      ],
+      "kind": "wall",
+      "color": "#566870"
+    },
+    {
+      "id": "wall-z-5-2.8",
+      "position": [
+        5,
+        1.6,
+        3.4
+      ],
+      "size": [
+        0.16,
+        3.2,
+        1.2000000000000002
+      ],
+      "kind": "wall",
+      "color": "#566870"
+    },
+    {
+      "id": "wall-z--8--4.4",
+      "position": [
+        -8,
+        1.6,
+        -4.2
+      ],
+      "size": [
+        0.16,
+        3.2,
+        0.40000000000000036
+      ],
+      "kind": "wall",
+      "color": "#5c6961"
+    },
+    {
+      "id": "wall-z--8--4",
+      "position": [
+        -8,
+        1.6,
+        -3
+      ],
+      "size": [
+        0.16,
+        3.2,
+        2
+      ],
+      "kind": "wall",
+      "color": "#5c6961"
+    },
+    {
+      "id": "wall-z--8--2",
+      "position": [
+        -8,
+        1.6,
+        1
+      ],
+      "size": [
+        0.16,
+        3.2,
+        6
+      ],
+      "kind": "wall",
+      "color": "#5c6961"
+    },
+    {
+      "id": "wall-z--13--10",
+      "position": [
+        -13,
+        1.6,
+        -8.5
+      ],
+      "size": [
+        0.16,
+        3.2,
+        3
+      ],
+      "kind": "wall",
+      "color": "#674640"
+    },
+    {
+      "id": "wall-z--13--7",
+      "position": [
+        -13,
+        1.6,
+        -6.9
+      ],
+      "size": [
+        0.16,
+        3.2,
+        0.1999999999999993
+      ],
+      "kind": "wall",
+      "color": "#674640"
+    },
+    {
+      "id": "wall-z--13--6.800000000000001",
+      "position": [
+        -13,
+        2.7,
+        -5.7
+      ],
+      "size": [
+        0.16,
+        1,
+        2.200000000000001
+      ],
+      "kind": "wall",
+      "color": "#674640"
+    },
+    {
+      "id": "wall-z--13--4.6",
+      "position": [
+        -13,
+        1.6,
+        -4.5
+      ],
+      "size": [
+        0.16,
+        3.2,
+        0.1999999999999993
+      ],
+      "kind": "wall",
+      "color": "#674640"
+    },
+    {
+      "id": "wall-z--13--4.4",
+      "position": [
+        -13,
+        1.6,
+        -4.2
+      ],
+      "size": [
+        0.16,
+        3.2,
+        0.40000000000000036
+      ],
+      "kind": "wall",
+      "color": "#674640"
+    },
+    {
+      "id": "wall-z--13--4",
+      "position": [
+        -13,
+        1.6,
+        -3
+      ],
+      "size": [
+        0.16,
+        3.2,
+        2
+      ],
+      "kind": "wall",
+      "color": "#674640"
+    },
+    {
+      "id": "wall-z--11--14",
+      "position": [
+        -11,
+        1.6,
+        -12.5
+      ],
+      "size": [
+        0.16,
+        3.2,
+        3
+      ],
+      "kind": "wall",
+      "color": "#6b6254"
+    },
+    {
+      "id": "wall-z--11--11",
+      "position": [
+        -11,
+        1.6,
+        -10.5
+      ],
+      "size": [
+        0.16,
+        3.2,
+        1
+      ],
+      "kind": "wall",
+      "color": "#6b6254"
+    },
+    {
+      "id": "wall-z--11--10",
+      "position": [
+        -11,
+        1.6,
+        -8.5
+      ],
+      "size": [
+        0.16,
+        3.2,
+        3
+      ],
+      "kind": "wall",
+      "color": "#6b6254"
+    },
+    {
+      "id": "wall-z--3--14",
+      "position": [
+        -3,
+        1.6,
+        -12.5
+      ],
+      "size": [
+        0.16,
+        3.2,
+        3
+      ],
+      "kind": "wall",
+      "color": "#6b6254"
+    },
+    {
+      "id": "wall-z--3--11",
+      "position": [
+        -3,
+        1.6,
+        -10.5
+      ],
+      "size": [
+        0.16,
+        3.2,
+        1
+      ],
+      "kind": "wall",
+      "color": "#6b6254"
+    },
+    {
+      "id": "wall-z--3--10",
+      "position": [
+        -3,
+        1.6,
+        -8.5
+      ],
+      "size": [
+        0.16,
+        3.2,
+        3
+      ],
+      "kind": "wall",
+      "color": "#6b6254"
+    },
+    {
+      "id": "wall-z--20--10",
+      "position": [
+        -20,
+        1.6,
+        -8.5
+      ],
+      "size": [
+        0.16,
+        3.2,
+        3
+      ],
+      "kind": "wall",
+      "color": "#674640"
+    },
+    {
+      "id": "wall-z--20--7",
+      "position": [
+        -20,
+        1.6,
+        -5.7
+      ],
+      "size": [
+        0.16,
+        3.2,
+        2.5999999999999996
+      ],
+      "kind": "wall",
+      "color": "#674640"
+    },
+    {
+      "id": "wall-z--20--4.4",
+      "position": [
+        -20,
+        1.6,
+        -4.2
+      ],
+      "size": [
+        0.16,
+        3.2,
+        0.40000000000000036
+      ],
+      "kind": "wall",
+      "color": "#674640"
+    },
+    {
+      "id": "wall-z--20--4",
+      "position": [
+        -20,
+        1.6,
+        -3
+      ],
+      "size": [
+        0.16,
+        3.2,
+        2
+      ],
+      "kind": "wall",
+      "color": "#674640"
+    },
+    {
+      "id": "wall-z-12--11",
+      "position": [
+        12,
+        1.6,
+        -10.5
+      ],
+      "size": [
+        0.16,
+        3.2,
+        1
+      ],
+      "kind": "wall",
+      "color": "#686370"
+    },
+    {
+      "id": "wall-z-12--10",
+      "position": [
+        12,
+        1.6,
+        -8.5
+      ],
+      "size": [
+        0.16,
+        3.2,
+        3
+      ],
+      "kind": "wall",
+      "color": "#686370"
+    },
+    {
+      "id": "wall-z-12--7",
+      "position": [
+        12,
+        1.6,
+        -5.7
+      ],
+      "size": [
+        0.16,
+        3.2,
+        2.5999999999999996
+      ],
+      "kind": "wall",
+      "color": "#686370"
+    },
+    {
+      "id": "wall-z-12--4.4",
+      "position": [
+        12,
+        1.6,
+        -4.2
+      ],
+      "size": [
+        0.16,
+        3.2,
+        0.40000000000000036
+      ],
+      "kind": "wall",
+      "color": "#686370"
+    },
+    {
+      "id": "wall-z-12--4",
+      "position": [
+        12,
+        1.6,
+        -3
+      ],
+      "size": [
+        0.16,
+        3.2,
+        2
+      ],
+      "kind": "wall",
+      "color": "#53717b"
+    },
+    {
+      "id": "wall-z-12--2",
+      "position": [
+        12,
+        1.6,
+        1
+      ],
+      "size": [
+        0.16,
+        3.2,
+        6
+      ],
+      "kind": "wall",
+      "color": "#53717b"
+    },
+    {
+      "id": "wall-z-0--11",
+      "position": [
+        0,
+        1.6,
+        -10.5
+      ],
+      "size": [
+        0.16,
+        3.2,
+        1
+      ],
+      "kind": "wall",
+      "color": "#686370"
+    },
+    {
+      "id": "wall-z-0--10",
+      "position": [
+        0,
+        1.6,
+        -8.5
+      ],
+      "size": [
+        0.16,
+        3.2,
+        3
+      ],
+      "kind": "wall",
+      "color": "#686370"
+    },
+    {
+      "id": "wall-z-0--7",
+      "position": [
+        0,
+        1.6,
+        -5.7
+      ],
+      "size": [
+        0.16,
+        3.2,
+        2.5999999999999996
+      ],
+      "kind": "wall",
+      "color": "#686370"
+    },
+    {
+      "id": "wall-z-0--4.4",
+      "position": [
+        0,
+        1.6,
+        -4.2
+      ],
+      "size": [
+        0.16,
+        3.2,
+        0.40000000000000036
+      ],
+      "kind": "wall",
+      "color": "#686370"
+    },
+    {
+      "id": "frame-PASSAGE_R02_R04--1",
+      "kind": "frame",
+      "position": [
+        -13,
+        1.1,
+        -6.845000000000001
+      ],
+      "size": [
+        0.22,
+        2.2,
+        0.09
+      ],
+      "color": "#869182"
+    },
+    {
+      "id": "frame-PASSAGE_R02_R04-1",
+      "kind": "frame",
+      "position": [
+        -13,
+        1.1,
+        -4.555
+      ],
+      "size": [
+        0.22,
+        2.2,
+        0.09
+      ],
+      "color": "#869182"
+    },
+    {
+      "id": "frame-DOOR_LATCH_R02--1",
+      "kind": "frame",
+      "position": [
+        -5,
+        1.1,
+        -3.645
+      ],
+      "size": [
+        0.22,
+        2.2,
+        0.09
+      ],
+      "color": "#869182"
+    },
+    {
+      "id": "frame-DOOR_LATCH_R02-1",
+      "kind": "frame",
+      "position": [
+        -5,
+        1.1,
+        -1.355
+      ],
+      "size": [
+        0.22,
+        2.2,
+        0.09
+      ],
+      "color": "#869182"
+    },
+    {
+      "id": "frame-DOOR_POWER_R06--1",
+      "kind": "frame",
+      "position": [
+        7.355,
+        1.1,
+        -4
+      ],
+      "size": [
+        0.09,
+        2.2,
+        0.22
+      ],
+      "color": "#869182"
+    },
+    {
+      "id": "frame-DOOR_POWER_R06-1",
+      "kind": "frame",
+      "position": [
+        9.645,
+        1.1,
+        -4
+      ],
+      "size": [
+        0.09,
+        2.2,
+        0.22
+      ],
+      "color": "#869182"
+    },
+    {
+      "id": "frame-DOOR_SHORTCUT_R06--1",
+      "kind": "frame",
+      "position": [
+        1.0550000000000002,
+        1.1,
+        -4
+      ],
+      "size": [
+        0.09,
+        2.2,
+        0.22
+      ],
+      "color": "#869182"
+    },
+    {
+      "id": "frame-DOOR_SHORTCUT_R06-1",
+      "kind": "frame",
+      "position": [
+        3.345,
+        1.1,
+        -4
+      ],
+      "size": [
+        0.09,
+        2.2,
+        0.22
+      ],
+      "color": "#869182"
+    },
+    {
+      "id": "frame-DOOR_EXIT_R01--1",
+      "kind": "frame",
+      "position": [
+        1.5550000000000002,
+        1.1,
+        4
+      ],
+      "size": [
+        0.09,
+        2.2,
+        0.22
+      ],
+      "color": "#869182"
+    },
+    {
+      "id": "frame-DOOR_EXIT_R01-1",
+      "kind": "frame",
+      "position": [
+        3.845,
+        1.1,
+        4
+      ],
+      "size": [
+        0.09,
+        2.2,
+        0.22
+      ],
+      "color": "#869182"
+    }
+  ],
+  "passages": [
+    {
+      "id": "PASSAGE_R01_R02",
+      "rooms": [
+        "R01",
+        "R02"
+      ],
+      "axis": "z",
+      "position": [
+        -5,
+        0,
+        2.4
+      ],
+      "width": 2.6,
+      "height": 3.2
+    },
+    {
+      "id": "PASSAGE_R02_R03",
+      "rooms": [
+        "R02",
+        "R03"
+      ],
+      "axis": "x",
+      "position": [
+        -6.5,
+        0,
+        -7
+      ],
+      "width": 2.6,
+      "height": 3.2
+    },
+    {
+      "id": "PASSAGE_R02_R04",
+      "rooms": [
+        "R02",
+        "R04"
+      ],
+      "axis": "z",
+      "position": [
+        -13,
+        0,
+        -5.7
+      ],
+      "width": 2.2,
+      "height": 2.2
+    },
+    {
+      "id": "PASSAGE_R01_R05",
+      "rooms": [
+        "R01",
+        "R05"
+      ],
+      "axis": "z",
+      "position": [
+        5,
+        0,
+        1.5
+      ],
+      "width": 2.6,
+      "height": 3.2
+    },
+    {
+      "id": "DOOR_LATCH_R02",
+      "rooms": [
+        "R02",
+        "R01"
+      ],
+      "oneWayFrom": "R02",
+      "axis": "z",
+      "position": [
+        -5,
+        0,
+        -2.5
+      ],
+      "width": 2.2,
+      "height": 2.2,
+      "label": "内侧插销门"
+    },
+    {
+      "id": "DOOR_POWER_R06",
+      "rooms": [
+        "R05",
+        "R06"
+      ],
+      "axis": "x",
+      "position": [
+        8.5,
+        0,
+        -4
+      ],
+      "width": 2.2,
+      "height": 2.2,
+      "label": "配电联锁门"
+    },
+    {
+      "id": "DOOR_SHORTCUT_R06",
+      "rooms": [
+        "R06",
+        "R01"
+      ],
+      "oneWayFrom": "R06",
+      "axis": "x",
+      "position": [
+        2.2,
+        0,
+        -4
+      ],
+      "width": 2.2,
+      "height": 2.2,
+      "label": "侧翼暗门"
+    },
+    {
+      "id": "DOOR_EXIT_R01",
+      "rooms": [
+        "R01",
+        "EXIT"
+      ],
+      "axis": "x",
+      "position": [
+        2.7,
+        0,
+        4
+      ],
+      "width": 2.2,
+      "height": 2.2,
+      "label": "撤离卷帘门"
+    }
+  ],
+  "doors": [
+    {
+      "id": "DOOR_EXIT_R01",
+      "rooms": [
+        "R01",
+        "EXIT"
+      ],
+      "axis": "x",
+      "position": [
+        2.7,
+        0,
+        4
+      ],
+      "width": 2.2,
+      "height": 2.2,
+      "label": "撤离卷帘门"
+    },
+    {
+      "id": "DOOR_LATCH_R02",
+      "rooms": [
+        "R02",
+        "R01"
+      ],
+      "oneWayFrom": "R02",
+      "axis": "z",
+      "position": [
+        -5,
+        0,
+        -2.5
+      ],
+      "width": 2.2,
+      "height": 2.2,
+      "label": "内侧插销门"
+    },
+    {
+      "id": "DOOR_POWER_R06",
+      "rooms": [
+        "R05",
+        "R06"
+      ],
+      "axis": "x",
+      "position": [
+        8.5,
+        0,
+        -4
+      ],
+      "width": 2.2,
+      "height": 2.2,
+      "label": "配电联锁门"
+    },
+    {
+      "id": "DOOR_SHORTCUT_R06",
+      "rooms": [
+        "R06",
+        "R01"
+      ],
+      "oneWayFrom": "R06",
+      "axis": "x",
+      "position": [
+        2.2,
+        0,
+        -4
+      ],
+      "width": 2.2,
+      "height": 2.2,
+      "label": "侧翼暗门"
+    }
+  ],
+  "props": [
+    {
+      "id": "PROP_RECEPTION_R01",
+      "room": "R01",
+      "position": [
+        -3.4,
+        0.5,
+        -2.5
+      ],
+      "size": [
+        2,
+        1,
+        0.7
+      ],
+      "color": "#526d7d",
+      "solid": true
+    },
+    {
+      "id": "LOOT_RECEPTION_R01",
+      "room": "R01",
+      "position": [
+        -2.64,
+        1.06,
+        -2.35
+      ],
+      "size": [
+        0.26,
+        0.12,
+        0.22
+      ],
+      "color": "#bda66e",
+      "lootSource": "PROP_RECEPTION_R01",
+      "lootLabel": "拾取接待台弹药",
+      "loot": [
+        {
+          "itemId": "ammo_9mm",
+          "quantity": 4
+        }
+      ]
+    },
+    {
+      "id": "DOC_R01",
+      "room": "R01",
+      "position": [
+        -3.75,
+        1.02,
+        -2.4
+      ],
+      "size": [
+        0.37,
+        0.035,
+        0.27
+      ],
+      "color": "#d9c49b",
+      "documentId": "doc_01_handover"
+    },
+    {
+      "id": "PROP_GUN_CABINET_R01",
+      "room": "R01",
+      "position": [
+        4.63,
+        1,
+        -2.45
+      ],
+      "size": [
+        0.55,
+        2,
+        1.05
+      ],
+      "color": "#456b65",
+      "solid": true,
+      "requiresPower": true,
+      "lootLabel": "取用应急枪柜",
+      "loot": [
+        {
+          "itemId": "wpn_shotgun",
+          "quantity": 1
+        },
+        {
+          "itemId": "ammo_shell",
+          "quantity": 3
+        }
+      ]
+    },
+    {
+      "id": "LOOT_HERB_R02",
+      "room": "R02",
+      "position": [
+        -12.33,
+        0.16,
+        -5.72
+      ],
+      "size": [
+        0.32,
+        0.22,
+        0.26
+      ],
+      "color": "#6e9e67",
+      "lootLabel": "拾取绿草药",
+      "loot": [
+        {
+          "itemId": "herb_green",
+          "quantity": 1
+        }
+      ]
+    },
+    {
+      "id": "DRAWER_DA_R02",
+      "room": "R02",
+      "position": [
+        -10.6,
+        0.93,
+        -6.82
+      ],
+      "size": [
+        0.8,
+        0.38,
+        0.18
+      ],
+      "color": "#98996a",
+      "adaptive": true
+    },
+    {
+      "id": "PROP_WALKIE_R02",
+      "room": "R02",
+      "position": [
+        -11.65,
+        0.12,
+        -5
+      ],
+      "size": [
+        0.26,
+        0.18,
+        0.36
+      ],
+      "color": "#63756b"
+    },
+    {
+      "id": "PROP_SAFE_R03",
+      "room": "R03",
+      "position": [
+        -9.65,
+        0.46,
+        -12.65
+      ],
+      "size": [
+        1,
+        0.92,
+        0.75
+      ],
+      "color": "#807253",
+      "solid": true
+    },
+    {
+      "id": "LOOT_SAFE_R03",
+      "room": "R03",
+      "position": [
+        -9.45,
+        0.76,
+        -12.17
+      ],
+      "size": [
+        0.35,
+        0.15,
+        0.18
+      ],
+      "color": "#bd9a5f",
+      "loot": [
+        {
+          "itemId": "key_fuse",
+          "quantity": 1
+        },
+        {
+          "itemId": "ammo_9mm",
+          "quantity": 6
+        }
+      ],
+      "lootLabel": "取出箱内剩余物资"
+    },
+    {
+      "id": "DOC_R03",
+      "room": "R03",
+      "position": [
+        -8.65,
+        0.85,
+        -12.85
+      ],
+      "size": [
+        0.37,
+        0.035,
+        0.27
+      ],
+      "color": "#d9c49b",
+      "documentId": "doc_02_memo"
+    },
+    {
+      "id": "PROP_ARCHIVE_DESK_R03",
+      "room": "R03",
+      "position": [
+        -8.64,
+        0.41,
+        -12.91
+      ],
+      "size": [
+        0.9,
+        0.82,
+        0.76
+      ],
+      "color": "#65594e",
+      "solid": true
+    },
+    {
+      "id": "PROP_TABLE_R04",
+      "room": "R04",
+      "position": [
+        -17.9,
+        0.45,
+        -8.3
+      ],
+      "size": [
+        2.2,
+        0.9,
+        0.85
+      ],
+      "color": "#824a41",
+      "solid": true
+    },
+    {
+      "id": "LOOT_HERB_R04",
+      "room": "R04",
+      "position": [
+        -17.05,
+        0.99,
+        -8.02
+      ],
+      "size": [
+        0.26,
+        0.18,
+        0.25
+      ],
+      "color": "#6e9e67",
+      "lootLabel": "拾取绿草药",
+      "loot": [
+        {
+          "itemId": "herb_green",
+          "quantity": 1
+        }
+      ]
+    },
+    {
+      "id": "DOC_R04",
+      "room": "R04",
+      "position": [
+        -18.75,
+        0.92,
+        -8.07
+      ],
+      "size": [
+        0.37,
+        0.035,
+        0.27
+      ],
+      "color": "#d9c49b",
+      "documentId": "doc_03_firstaid"
+    },
+    {
+      "id": "PROP_STORAGE_R04",
+      "room": "R04",
+      "position": [
+        -17.8,
+        0.36,
+        -3.1
+      ],
+      "size": [
+        1.5,
+        0.72,
+        0.7
+      ],
+      "color": "#6b615b",
+      "solid": true
+    },
+    {
+      "id": "PROP_SAVEBOOK_R04",
+      "room": "R04",
+      "position": [
+        -17.9,
+        0.93,
+        -8.15
+      ],
+      "size": [
+        0.34,
+        0.06,
+        0.44
+      ],
+      "color": "#d29877"
+    },
+    {
+      "id": "PROP_FUSEBOX_R05",
+      "room": "R05",
+      "position": [
+        11.75,
+        1.42,
+        -1.6
+      ],
+      "size": [
+        0.34,
+        1.05,
+        1.2
+      ],
+      "color": "#527d87"
+    },
+    {
+      "id": "PROP_POWER_TABLE_R05",
+      "room": "R05",
+      "position": [
+        11.46,
+        0.45,
+        2.1
+      ],
+      "size": [
+        0.85,
+        0.9,
+        1.6
+      ],
+      "color": "#4b5d61",
+      "solid": true
+    },
+    {
+      "id": "LOOT_POWER_TABLE_R05",
+      "room": "R05",
+      "position": [
+        11.15,
+        1,
+        2.1
+      ],
+      "size": [
+        0.24,
+        0.19,
+        0.44
+      ],
+      "color": "#bb785a",
+      "lootLabel": "拾取配电台物资",
+      "loot": [
+        {
+          "itemId": "ammo_9mm",
+          "quantity": 4
+        },
+        {
+          "itemId": "herb_red",
+          "quantity": 1
+        }
+      ]
+    },
+    {
+      "id": "DRAWER_DA_R05",
+      "room": "R05",
+      "position": [
+        11.73,
+        0.72,
+        0.05
+      ],
+      "size": [
+        0.38,
+        0.4,
+        0.8
+      ],
+      "color": "#899769",
+      "adaptive": true
+    },
+    {
+      "id": "PROP_DESK_R06",
+      "room": "R06",
+      "position": [
+        5.7,
+        0.49,
+        -8.85
+      ],
+      "size": [
+        2.6,
+        0.98,
+        1.05
+      ],
+      "color": "#796873",
+      "solid": true
+    },
+    {
+      "id": "LOOT_RED_CARD_R06",
+      "room": "R06",
+      "position": [
+        4.68,
+        1,
+        -8.51
+      ],
+      "size": [
+        0.18,
+        0.04,
+        0.31
+      ],
+      "color": "#c7494c",
+      "lootLabel": "拾取主管红色离场卡",
+      "loot": [
+        {
+          "itemId": "key_card_red",
+          "quantity": 1
+        }
+      ]
+    },
+    {
+      "id": "DOC_R06",
+      "room": "R06",
+      "position": [
+        5.62,
+        1.02,
+        -8.52
+      ],
+      "size": [
+        0.37,
+        0.035,
+        0.27
+      ],
+      "color": "#d9c49b",
+      "documentId": "doc_04_lockdown"
+    },
+    {
+      "id": "DRAWER_DA_R06",
+      "room": "R06",
+      "position": [
+        6.55,
+        0.7,
+        -8.305
+      ],
+      "size": [
+        0.52,
+        0.24,
+        0.045
+      ],
+      "color": "#899769",
+      "adaptive": true
+    }
+  ],
+  "emergencyLights": [
+    {
+      "room": "R01",
+      "position": [
+        0,
+        2.8,
+        0
+      ],
+      "color": "#c6dcf2",
+      "before": 7,
+      "after": 44,
+      "emissiveBefore": 0.3,
+      "emissiveAfter": 2
+    },
+    {
+      "room": "R02",
+      "position": [
+        -6.5,
+        2.8,
+        -3.6
+      ],
+      "color": "#c5d6cc",
+      "before": 8,
+      "after": 0,
+      "emissiveBefore": 0.55,
+      "emissiveAfter": 0,
+      "explodesOnRestore": true
+    },
+    {
+      "room": "R03",
+      "position": [
+        -6.9,
+        2.8,
+        -10.8
+      ],
+      "color": "#dbe6f3",
+      "before": 5,
+      "after": 29,
+      "emissiveBefore": 0.22,
+      "emissiveAfter": 1.6
+    },
+    {
+      "room": "R04",
+      "position": [
+        -16.4,
+        2.8,
+        -6
+      ],
+      "color": "#ff725a",
+      "before": 28,
+      "after": 28,
+      "emissiveBefore": 1.3,
+      "emissiveAfter": 1.3
+    },
+    {
+      "room": "R05",
+      "position": [
+        8.6,
+        2.8,
+        0
+      ],
+      "color": "#adddf2",
+      "before": 5,
+      "after": 35,
+      "emissiveBefore": 0.26,
+      "emissiveAfter": 1.8
+    },
+    {
+      "room": "R06",
+      "position": [
+        6,
+        2.8,
+        -7.5
+      ],
+      "color": "#cbdff0",
+      "before": 4,
+      "after": 38,
+      "emissiveBefore": 0.22,
+      "emissiveAfter": 1.65
+    }
+  ],
+  "sampleClues": {
+    "receptionBoard": {
+      "room": "R01",
+      "position": [
+        -1.8,
+        1.8,
+        -3.86
+      ],
+      "text": "A 区 04"
+    },
+    "archiveFreezer": {
+      "room": "R03",
+      "position": [
+        -8.8,
+        1.45,
+        -13.6
+      ],
+      "text": "B 柜 19"
+    }
+  },
+  "zombies": {
+    "zombie_a": {
+      "room": "R02",
+      "position": [
+        -6.5,
+        0,
+        -1.2
+      ],
+      "yaw": 0,
+      "maxHp": 120,
+      "spawned": true,
+      "awake": true,
+      "attackDamage": 18,
+      "isSupervisor": false
+    },
+    "zombie_b": {
+      "room": "R02",
+      "position": [
+        -6.5,
+        0,
+        1.5
+      ],
+      "yaw": 0,
+      "maxHp": 120,
+      "spawned": false,
+      "awake": false,
+      "attackDamage": 18,
+      "isSupervisor": false
+    },
+    "zombie_c": {
+      "room": "R03",
+      "position": [
+        -6.8,
+        0,
+        -12.6
+      ],
+      "yaw": 0,
+      "maxHp": 120,
+      "spawned": true,
+      "awake": false,
+      "attackDamage": 18,
+      "isSupervisor": false
+    },
+    "zombie_d": {
+      "room": "R06",
+      "position": [
+        7.8,
+        0,
+        -6.2
+      ],
+      "yaw": 0,
+      "maxHp": 120,
+      "spawned": true,
+      "awake": true,
+      "attackDamage": 18,
+      "isSupervisor": false
+    },
+    "zombie_e": {
+      "room": "R06",
+      "position": [
+        9.2,
+        0,
+        -9.2
+      ],
+      "yaw": 0,
+      "maxHp": 160,
+      "spawned": true,
+      "awake": true,
+      "attackDamage": 24,
+      "isSupervisor": true
+    }
+  }
+}

@@ -2,10 +2,10 @@ import { useThree } from '@react-three/fiber';
 import { CuboidCollider, RigidBody } from '@react-three/rapier';
 import { useEffect, useState } from 'react';
 import type { ReactNode } from 'react';
-import { SHOT_SURFACES_NAME } from '../config/level';
+import { ASSET_URLS } from '../config/assetUrls';
 import type { BlenderLevelOptions } from './blenderLevelAssets';
 import type { ParsedBlenderLevel } from './levelParser';
-import { LevelDoors, WhiteboxLevel } from './WhiteboxLevel';
+import { LevelWithInteractions } from './WhiteboxLevel';
 
 export interface LevelLoaderProps extends Partial<BlenderLevelOptions> {
   children?: (level?: ParsedBlenderLevel) => ReactNode;
@@ -42,15 +42,14 @@ function useBlenderLevel({ glbUrl, lightMapUrl, ktx2TranscoderPath }: BlenderLev
 
 function ImportedLevel({ asset }: { asset: LoadedLevel }) {
   return (
-    <group name={SHOT_SURFACES_NAME}>
+    <>
       <primitive object={asset.root} />
       <RigidBody type="fixed" colliders={false} name="Blender 关卡碰撞">
         {asset.parsed.colliders.map(({ name, center, size: [x, y, z] }, index) => (
           <CuboidCollider key={`${name}-${index}`} position={center} args={[x / 2, y / 2, z / 2]} />
         ))}
       </RigidBody>
-      <LevelDoors anchors={asset.parsed.doors} />
-    </group>
+    </>
   );
 }
 
@@ -58,14 +57,18 @@ function BlenderLevel({ children, ...options }: BlenderLevelOptions & Pick<Level
   const asset = useBlenderLevel(options);
   return (
     <>
-      {asset ? <ImportedLevel asset={asset} /> : <WhiteboxLevel />}
+      <LevelWithInteractions anchors={asset?.parsed.doors}>
+        {asset && <ImportedLevel asset={asset} />}
+      </LevelWithInteractions>
       {children?.(asset?.parsed)}
     </>
   );
 }
 
-export function LevelLoader({ glbUrl, lightMapUrl, ktx2TranscoderPath, children }: LevelLoaderProps) {
-  if (!glbUrl) return <><WhiteboxLevel />{children?.()}</>;
+export function LevelLoader({
+  glbUrl = ASSET_URLS.level, lightMapUrl = ASSET_URLS.lightMap, ktx2TranscoderPath = ASSET_URLS.ktx2, children,
+}: LevelLoaderProps) {
+  if (!glbUrl) return <><LevelWithInteractions />{children?.()}</>;
   return (
     <BlenderLevel key={JSON.stringify([glbUrl, lightMapUrl, ktx2TranscoderPath])}
       glbUrl={glbUrl} lightMapUrl={lightMapUrl} ktx2TranscoderPath={ktx2TranscoderPath}>

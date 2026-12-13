@@ -63,13 +63,17 @@ function inspectLighting({ scene, gl }: RenderScene) {
   let pointLights = 0;
   let shadowLights = 0;
   let flashlightCookie = false;
+  let r05: PointLight | undefined;
+  let r02: PointLight | undefined;
   scene.traverse((object) => {
-    if (object instanceof PointLight && object.visible) pointLights++;
+    if (object instanceof PointLight && object.visible) {
+      pointLights++;
+      if (object.parent?.name === 'LIGHT_R05') r05 = object;
+      if (object.parent?.name === 'LIGHT_R02') r02 = object;
+    }
     if (object instanceof Light && object.castShadow) shadowLights++;
     if (object instanceof SpotLight && object.castShadow) flashlightCookie = object.map !== null && object.map !== undefined;
   });
-  const r05 = scene.getObjectByName('LIGHT_R05')?.children.find((node) => node instanceof PointLight);
-  const r02 = scene.getObjectByName('LIGHT_R02')?.children.find((node) => node instanceof PointLight);
   return {
     nativeToneMapping: gl.toneMapping === NoToneMapping ? 'disabled' : gl.toneMapping === ACESFilmicToneMapping ? 'aces' : 'other',
     pointLights, shadowLights, flashlightCookie, hasEnvironment: scene.environment !== null,

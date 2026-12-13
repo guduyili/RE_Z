@@ -2,34 +2,19 @@ import { useFrame } from '@react-three/fiber';
 import { useRapier } from '@react-three/rapier';
 import { useEffect, useRef } from 'react';
 import { audioManager } from '../audio/AudioManager';
-import { DOORS, WALL_THICKNESS } from '../config/level';
 import { mapZombies, ZOMBIE_IDS } from '../config/zombies';
 import { runtimeState } from '../engine/runtimeState';
 import type { Position } from '../engine/runtimeState';
 import { isPositionInSafeRoom, stepZombieAI } from '../engine/zombieAI';
 import type { ZombieRuntime } from '../engine/zombieCombat';
 import { useGameStore } from '../store/useGameStore';
-import type { ParsedBlenderLevel } from './levelParser';
+import { importedNavigation, type ParsedBlenderLevel } from './levelParser';
 import { ZombieAgent } from './ZombieAgent';
 import { hasZombieLineOfSight } from './zombieActions';
 import { ZOMBIE_SHOT_SURFACES } from './zombieRig';
 
 type NavigationFactory = typeof import('../engine/navmesh').createZombieNavMesh;
 type Navigation = Awaited<ReturnType<NavigationFactory>>;
-type NavigationSource = NonNullable<Parameters<NavigationFactory>[0]>;
-
-function importedNavigation(level: ParsedBlenderLevel): NavigationSource {
-  const doors = DOORS.flatMap((door): NavigationSource['doors'][number][] => {
-    const anchor = level.doors[door.id];
-    if (!anchor || door.id === 'DOOR_EXIT_R01') return [];
-    const [x, y, z] = anchor.position;
-    return [{
-      id: door.id, position: [x, y + door.height / 2, z], yaw: anchor.yaw,
-      size: [door.width, door.height, WALL_THICKNESS],
-    }];
-  });
-  return { walkableMeshes: level.walkableMeshes, doors };
-}
 
 interface CachedPath {
   points: Position[];

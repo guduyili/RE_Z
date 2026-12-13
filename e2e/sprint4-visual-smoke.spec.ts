@@ -54,7 +54,7 @@ async function verifyPostFxToggle(page: Page) {
   await expect(postFx).toHaveAttribute('aria-pressed', 'false');
   await expect(postFx).toContainText('关闭');
   await expect.poll(() => lighting(page)).toMatchObject({ nativeToneMapping: 'aces' });
-  await expect.poll(async () => (await canvasSample(page)).spread).toBeGreaterThan(5);
+  await expect.poll(async () => (await canvasSample(page)).spread, { timeout: 20_000 }).toBeGreaterThan(5);
   await postFx.click();
   await expect(postFx).toHaveAttribute('aria-pressed', 'true');
   await expect.poll(() => lighting(page)).toMatchObject({ nativeToneMapping: 'disabled' });
@@ -83,7 +83,7 @@ test('冷库画面正常渲染，后处理可切换，R05 通电后画面增亮'
   await page.goto('/');
   await page.getByRole('button', { name: '开始巡检' }).click();
   await expect.poll(() => snapshot(page)).toMatchObject({ game: { mode: 'PLAYING' } });
-  await expect.poll(async () => (await canvasSample(page)).spread).toBeGreaterThan(5);
+  await expect.poll(async () => (await canvasSample(page)).spread, { timeout: 20_000 }).toBeGreaterThan(5);
   await expect.poll(() => lighting(page)).toMatchObject({
     nativeToneMapping: 'disabled', pointLights: 6, shadowLights: 1, flashlightCookie: true,
   });
@@ -103,7 +103,7 @@ test('冷库画面正常渲染，后处理可切换，R05 通电后画面增亮'
   });
 
   await explore(page, 10.8, -1.6, '安装保险丝', 2.2);
-  await expect.poll(async () => (await canvasSample(page)).spread).toBeGreaterThan(5);
+  await expect.poll(async () => (await canvasSample(page)).spread, { timeout: 20_000 }).toBeGreaterThan(5);
   const before = await canvasSample(page);
   await expect.poll(() => lighting(page)).toMatchObject({ r05Intensity: 5, r02Intensity: 8 });
   await page.keyboard.press('e');
@@ -111,7 +111,7 @@ test('冷库画面正常渲染，后处理可切换，R05 通电后画面增亮'
   await expect.poll(() => lighting(page)).toMatchObject({
     pointLights: 6, shadowLights: 1, r05Intensity: 35, r02Intensity: 0,
   });
-  await expect.poll(async () => (await canvasSample(page)).mean).toBeGreaterThan(before.mean + 1);
+  await expect.poll(async () => (await canvasSample(page)).mean, { timeout: 20_000 }).toBeGreaterThan(before.mean + 1);
   const after = await canvasSample(page);
   await testInfo.attach('R05 断电', { body: before.png, contentType: 'image/png' });
   await testInfo.attach('R05 通电', { body: after.png, contentType: 'image/png' });

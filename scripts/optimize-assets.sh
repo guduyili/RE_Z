@@ -1,46 +1,38 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# Cold Storage 04 (RE_Z) Blender GLB -> Production Asset Optimization Pipeline
-# Enforces ARCHITECTURE.md Pitfall #3 & #6:
-#   - Meshopt geometry compression
-#   - KTX2 UASTC for lightmaps / AO / normal maps (prevents dark-gradient banding)
-#   - Total output budget < 25 MB
-
+ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 RAW_DIR="${1:-assets-raw}"
 OUT_DIR="${2:-public/assets}"
-BUDGET_BYTES=$((25 * 1024 * 1024))
-
-if [ ! -d "$RAW_DIR" ]; then
-  echo "[assets:optimize] Raw Blender export directory '$RAW_DIR' not found."
-  echo "Drop Blender .glb exports into '$RAW_DIR/' and re-run: npm run assets:optimize"
-  exit 0
-fi
-
-mkdir -p "$OUT_DIR"
 shopt -s nullglob
-GLBS=("$RAW_DIR"/*.glb)
-
-if [ ${#GLBS[@]} -eq 0 ]; then
-  echo "[assets:optimize] No .glb files found in '$RAW_DIR/'."
-  exit 0
-fi
-
-for src in "${GLBS[@]}"; do
-  base="$(basename "$src")"
-  dst="$OUT_DIR/$base"
-  echo "[assets:optimize] Optimizing $src -> $dst (Meshopt + KTX2 UASTC)..."
-  npx --yes @gltf-transform/cli optimize "$src" "$dst" \
-    --compress meshopt \
-    --texture-compress ktx2 \
-    --texture-size 1024
-done
-
-TOTAL_BYTES=$(find "$OUT_DIR" -type f -exec stat -f%z {} + 2>/dev/null | awk '{s+=$1} END {print s+0}')
-TOTAL_MB=$(awk "BEGIN {printf \"%.2f\", $TOTAL_BYTES / 1048576}")
-echo "[assets:optimize] Total optimized asset size: ${TOTAL_MB} MB (budget: 25.00 MB)"
-
-if [ "$TOTAL_BYTES" -gt "$BUDGET_BYTES" ]; then
-  echo "[assets:optimize] ERROR: Asset bundle exceeds 25 MB budget!" >&2
+glbs=("$RAW_DIR"/*.glb)
+maps=("$RAW_DIR"/*lightmap*.{png,webp,ktx2})
+mkdir -p "$OUT_DIR"
+if [[ "$RAW_DIR" -ef "$OUT_DIR" ]]; then
+  echo "Raw and optimized directories must differ: $RAW_DIR" >&2
   exit 1
 fi
+if ((${#glbs[@]})); then
+  BLENDER="${BLENDER:-$(command -v blender || echo /Applications/Blender.app/Contents/MacOS/Blender)}"
+  codec=webp
+  if command -v ktx >/dev/null || command -v toktx >/dev/null; then
+    codec=ktx2
+    mkdir -p "$OUT_DIR/basis"
+    cp "$ROOT"/node_modules/three/examples/jsm/libs/basis/basis_transcoder.{js,wasm} "$OUT_DIR/basis/"
+  fi
+  echo "Optimizing ${#glbs[@]} GLBs with Meshopt + $codec"
+  "$BLENDER" --background --factory-startup --python-exit-code 1 \
+    --python "$ROOT/scripts/blender/optimize.py" -- "$RAW_DIR" "$OUT_DIR" \
+    --compress meshopt --texture-compress "$codec" --texture-size 1024
+fi
+if ((${#maps[@]})); then
+  cp "${maps[@]}" "$OUT_DIR/"
+fi
+python3 - "$OUT_DIR" <<'PY'
+from pathlib import Path
+import sys
+total = sum(p.stat().st_size for p in Path(sys.argv[1]).rglob("*") if p.is_file())
+print(f"Total assets: {total} bytes")
+if total >= 25 * 1024 * 1024:
+    sys.exit(f"Rule[BUDGET] {total} bytes, expected <25 MiB")
+PY

@@ -4,7 +4,7 @@ import { button, Leva, useControls } from 'leva';
 import { Suspense, useLayoutEffect, useRef } from 'react';
 import { ACESFilmicToneMapping } from 'three';
 import { runtimeState } from '../engine/runtimeState';
-import { optionalLevelAsset } from '../schemas/blenderLevel';
+import { ASSET_URLS } from '../config/assetUrls';
 import { useGameStore } from '../store/useGameStore';
 import { useGraphicsStore } from '../store/useGraphicsStore';
 import { CombatEffects } from './CombatEffects';
@@ -86,9 +86,9 @@ function GameWorld(levelOptions: SceneLevelOptions) {
 }
 
 export function SceneRoot({
-  glbUrl = optionalLevelAsset(import.meta.env.VITE_LEVEL_GLB_URL),
-  lightMapUrl = optionalLevelAsset(import.meta.env.VITE_LEVEL_LIGHTMAP_URL),
-  ktx2TranscoderPath = optionalLevelAsset(import.meta.env.VITE_LEVEL_KTX2_TRANSCODER_PATH),
+  glbUrl = ASSET_URLS.level,
+  lightMapUrl = ASSET_URLS.lightMap,
+  ktx2TranscoderPath = ASSET_URLS.ktx2,
 }: SceneLevelOptions) {
   usePointerLockLifecycle();
   return (
